@@ -134,6 +134,18 @@ public class ProblemService {
         problemRepository.save(problem);
     }
 
+    /** A user flagged the problem as wrong or unclear; admins see it in the review queue. */
+    @Transactional
+    public void reportProblem(int problemId) {
+        if (problemRepository.incrementReports(problemId) == 0) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Problem not found");
+        }
+    }
+
+    public List<Problems> getReportedProblems() {
+        return problemRepository.findByReportsGreaterThanOrderByReportsDesc(0);
+    }
+
     // ---- Admin review ----
 
     public List<Problems> getProblemsByStatus(Problems.Status status) {

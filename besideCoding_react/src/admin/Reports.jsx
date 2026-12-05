@@ -4,6 +4,7 @@ import { API_BASE_URL, parseServerDate } from '../Constants';
 
 const QUEUES = [
   { status: 'Need_Approval', label: 'Awaiting approval' },
+  { status: 'Reported', label: 'Reported by users' },
   { status: 'Edit_Required', label: 'Edits requested' },
   { status: 'Hold', label: 'On hold' },
 ];
@@ -25,7 +26,9 @@ function Reports() {
     setLoading(true);
     setError('');
     try {
-      const res = await axios.get(`${API_BASE_URL}api/admin/problems`, { params: { status: queue }, withCredentials: true });
+      const res = queue === 'Reported'
+        ? await axios.get(`${API_BASE_URL}api/admin/problems/reported`, { withCredentials: true })
+        : await axios.get(`${API_BASE_URL}api/admin/problems`, { params: { status: queue }, withCredentials: true });
       setProblems(Array.isArray(res.data) ? res.data : []);
     } catch (err) {
       setError(err.response?.data?.message || 'Could not load the review queue.');
