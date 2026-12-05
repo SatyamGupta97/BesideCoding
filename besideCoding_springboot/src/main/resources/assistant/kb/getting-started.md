@@ -18,7 +18,7 @@ profile.
 - You stay signed in between visits through a session cookie. Signed-in users are recognised on
   every page; pages such as problems, contests, discussions and the profile ask you to log in
   first.
-- To sign out, open the profile menu in the top-right corner of the navbar and choose log out.
+- To sign out, open the profile menu in the top-right corner of the navbar and choose **Sign Out**.
 
 ## Where things are
 
