@@ -146,15 +146,15 @@ Measured on this repository (k = 5, embeddings from `nomic-embed-text` via Ollam
 
 | Retriever | Recall@5 | MRR@5 | Hit@5 |
 | --- | --- | --- | --- |
-| BM25 | 0.828 | 0.683 | 0.844 |
-| Dense (`nomic-embed-text`) | 0.938 | 0.870 | 0.938 |
+| BM25 | 0.828 | 0.651 | 0.844 |
+| Dense (`nomic-embed-text`) | 0.938 | 0.862 | 0.938 |
 | Hybrid BM25 + dense (RRF) | 0.938 | 0.763 | 0.938 |
 | Hybrid via ChromaDB | 0.938 | 0.763 | 0.938 |
 
 How to read these:
 - Hybrid retrieval raises recall from 0.828 to 0.938 over BM25 alone.
 - On this small, paraphrase-heavy set, dense retrieval alone ranks the right chunk higher
-  (MRR 0.870). Equal-weight RRF lets BM25 promote keyword matches above it.
+  (MRR 0.862). Equal-weight RRF lets BM25 promote keyword matches above it.
 - Hybrid is the default because it keeps exact-term matches (problem types, feature names)
   and survives an embedding outage. Set `ASSISTANT_RETRIEVAL_MODE=dense` to prefer ranking.
 - The ChromaDB row matches the in-memory row, which confirms both stores return the same
@@ -319,7 +319,7 @@ cd besideCoding_react && npm run build && npm run lint
 
 - There is no migration tool; schema changes go into `db/schema.sql` by hand.
 - The assistant's hourly limit is held in memory per process, so it is not shared across instances.
-- The help corpus and evaluation set are small (27 chunks, 32 queries). The metrics are useful
+- The help corpus and evaluation set are small (28 chunks, 32 queries). The metrics are useful
   for comparing retrievers on this site, not as general benchmarks.
 
 ## Contributing
