@@ -6,11 +6,11 @@ React + Vite single-page client for [besideCoding](../README.md).
 
 ```bash
 npm install
-echo "VITE_API_BASE_URL=http://localhost:8080/" > .env
+echo "VITE_API_BASE_URL=http://localhost:8080" > .env
 npm run dev
 ```
 
-`VITE_API_BASE_URL` must end with a slash; the API is expected at that prefix.
+`VITE_API_BASE_URL` points at the API; a trailing slash is optional.
 
 ## Build
 
