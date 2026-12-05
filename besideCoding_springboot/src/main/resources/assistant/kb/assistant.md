@@ -14,6 +14,17 @@ It can help with two kinds of questions:
 - **Your own progress** - it can look up what you have solved so far and suggest what to practise next.
 - **Contests** - it can list the contests that are running, coming up or finished, with their times.
 
+## Posting and reporting with approval
+
+You can ask the assistant to **post a discussion** for you or to **report the open problem** as
+wrong or unclear. It never does this on its own:
+
+- It drafts the post or report and shows an **Approve / Reject** card in the chat.
+- Nothing is posted or sent until you click **Approve**. Reject, or simply ignore the card, and
+  nothing happens. Cards expire after 15 minutes.
+- Only you can approve your own cards, and each one can run once.
+- During a live contest the assistant will not post to Discussions for you.
+
 ## Contest lock
 
 While a problem belongs to a contest that is running, the assistant is deliberately limited:

@@ -121,7 +121,9 @@ public class AssistantService {
                     "sources", chunks.stream().map(KbChunk::section).distinct().toList()));
 
             try {
-                agent.run(messages, new ToolContext(userId, problem, locked),
+                ToolContext toolContext = new ToolContext(userId, problem, locked,
+                        action -> sendQuietly(emitter, "approval", action));
+                agent.run(messages, toolContext,
                         token -> sendQuietly(emitter, "token", token),
                         tool -> sendQuietly(emitter, "tool", Map.of("name", tool)));
                 sendQuietly(emitter, "done", Map.of("ok", true));

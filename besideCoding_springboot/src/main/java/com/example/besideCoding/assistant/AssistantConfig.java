@@ -1,5 +1,6 @@
 package com.example.besideCoding.assistant;
 
+import java.time.Clock;
 import java.util.concurrent.Executor;
 
 import org.springframework.context.annotation.Bean;
@@ -21,5 +22,11 @@ public class AssistantConfig {
         executor.setThreadNamePrefix("assistant-");
         executor.initialize();
         return executor;
+    }
+
+    /** Injected so expiry rules can be tested without waiting. */
+    @Bean
+    public Clock clock() {
+        return Clock.systemDefaultZone();
     }
 }
