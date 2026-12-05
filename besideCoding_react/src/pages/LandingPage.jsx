@@ -110,6 +110,9 @@ function LandingPage() {
                 else in the OA: Aptitude, Operating Systems, DBMS, Computer Networks and OOPS, practised
                 as the multiple-choice and numerical questions companies actually ask.
               </p>
+              <p className="text-sm md:text-base mb-6 md:mb-8 text-gray-300 max-w-lg mx-auto md:mx-0">
+                That&apos;s the name: everything that sits <span className="font-semibold text-white">beside coding</span>.
+              </p>
               <button
                 onClick={() => {
                   setShowLoader(true);

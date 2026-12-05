@@ -6,6 +6,9 @@ numerical-answer questions. Most OAs pair a coding round with an MCQ round; ther
 platforms for the coding round (LeetCode and others), but little focused practice for the MCQ
 round. besideCoding fills that gap.
 
+**Why the name?** LeetCode covers the coding questions; besideCoding covers everything that sits
+*beside* coding in an OA.
+
 It has a question bank filtered by subject, topic, difficulty and company, timed contests that
 mirror an OA section, explained solutions, community discussions, progress tracking, an admin
 console, and **Ask Beside**, an in-app assistant that answers questions about the site and
@@ -118,8 +121,8 @@ Measured on this repository (k = 5, embeddings from `nomic-embed-text` via Ollam
 | --- | --- | --- | --- |
 | BM25 | 0.828 | 0.683 | 0.844 |
 | Dense (`nomic-embed-text`) | 0.938 | 0.870 | 0.938 |
-| Hybrid BM25 + dense (RRF) | 0.938 | 0.779 | 0.938 |
-| Hybrid via ChromaDB | 0.938 | 0.779 | 0.938 |
+| Hybrid BM25 + dense (RRF) | 0.938 | 0.763 | 0.938 |
+| Hybrid via ChromaDB | 0.938 | 0.763 | 0.938 |
 
 How to read these:
 - Hybrid retrieval raises recall from 0.828 to 0.938 over BM25 alone.
