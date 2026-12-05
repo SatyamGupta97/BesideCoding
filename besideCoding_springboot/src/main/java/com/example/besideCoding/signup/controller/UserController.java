@@ -59,7 +59,9 @@ public class UserController {
 
     @PostMapping("/signin")
     public ResponseEntity<Map<String, Object>> signin(@RequestBody Map<String, String> request, HttpServletRequest http) {
-        Optional<Users> user = userService.signIn(request.get("email"), request.get("password"));
+        // "identifier" is a username or e-mail; "email" is still accepted from older clients.
+        String identifier = request.get("identifier") != null ? request.get("identifier") : request.get("email");
+        Optional<Users> user = userService.signIn(identifier, request.get("password"));
         if (user.isEmpty()) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("message", "Invalid credentials"));
         }

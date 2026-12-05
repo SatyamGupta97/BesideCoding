@@ -11,14 +11,16 @@ profile.
 ## Creating an account
 
 - Open the Sign Up page (`/signup`).
-- Fill in username, e-mail address, password and confirm password, then submit.
+- Fill in username, e-mail address, password and confirm password, then submit. Usernames are
+  3-30 characters (letters, digits, `.`, `_`, `-`) and must be unique.
 - Alternatively use **Continue with Google** on the sign-in page; a Google account creates the
   account for you without a password.
 - If the e-mail is already registered the site asks you to sign in instead.
 
 ## Signing in and out
 
-- Open the Sign In page (`/signin`) and use your e-mail and password, or **Continue with Google**.
+- Open the Sign In page (`/signin`) and use your **username or e-mail** with your password, or
+  **Continue with Google**.
 - You stay signed in between visits through a session cookie. Signed-in users are recognised on
   every page; pages such as problems, contests, discussions and the profile ask you to log in
   first.
