@@ -1,5 +1,6 @@
 package com.example.besideCoding.assistant;
 
+import java.util.List;
 import java.util.Map;
 
 import org.springframework.http.HttpStatus;
@@ -11,6 +12,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+
+import com.example.besideCoding.assistant.agent.AssistantAgent;
+import com.example.besideCoding.assistant.retrieval.HybridRetriever;
 
 import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
@@ -24,6 +28,8 @@ public class AssistantController {
 
     private final AssistantService assistantService;
     private final AssistantProperties properties;
+    private final HybridRetriever retriever;
+    private final AssistantAgent agent;
 
     @PostMapping(value = "/chat", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public ResponseEntity<SseEmitter> chat(
@@ -44,7 +50,10 @@ public class AssistantController {
     public Map<String, Object> status() {
         return Map.of(
                 "enabled", properties.isEnabled(),
-                "configured", properties.isConfigured());
+                "configured", properties.isConfigured(),
+                "retrieval", retriever.isDenseReady() ? properties.getRetrieval().getMode().name().toLowerCase() : "lexical",
+                "vectorStore", retriever.vectorStoreName(),
+                "tools", properties.getAgent().isEnabled() ? agent.toolNames() : List.of());
     }
 
     private static Integer sessionUserId(HttpSession session) {

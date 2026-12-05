@@ -11,6 +11,8 @@ It can help with two kinds of questions:
   joining a contest, contributing a problem, creating a discussion.
 - **The problem you have open** - understanding the statement, the expected shape of the answer,
   and progressive hints about the approach.
+- **Your own progress** - it can look up what you have solved so far and suggest what to practise next.
+- **Contests** - it can list the contests that are running, coming up or finished, with their times.
 
 ## Contest lock
 

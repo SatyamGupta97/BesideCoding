@@ -3,9 +3,9 @@ package com.example.besideCoding.assistant.kb;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
-import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -20,15 +20,19 @@ import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * In-memory help knowledge base.
+ * The help corpus plus its lexical (BM25) index.
  *
- * <p>The help corpus is small (a handful of markdown pages), so retrieval is a plain
- * lexical ranking over section-sized chunks. That keeps the feature independent of
- * pgvector / embedding providers that the managed Postgres instance does not offer.
+ * <p>Markdown pages under {@code assistant/kb/} are split on {@code ##} headings. Each chunk is
+ * scored with Okapi BM25; heading terms are counted twice because a help page's headings are
+ * its strongest signal. Dense retrieval and fusion live in {@code HybridRetriever}.
  */
 @Component
 @Slf4j
 public class KnowledgeBase {
+
+    static final double K1 = 1.2;
+    static final double B = 0.75;
+    private static final int HEADING_WEIGHT = 2;
 
     private static final Set<String> STOP_WORDS = Set.of(
             "the", "a", "an", "and", "or", "of", "to", "in", "on", "for", "is", "are",
@@ -37,8 +41,8 @@ public class KnowledgeBase {
             "not", "have", "has", "was", "were", "will", "would", "should", "there");
 
     private final List<IndexedChunk> chunks = new ArrayList<>();
-    private final Set<String> vocabulary = new HashSet<>();
     private final Map<String, Integer> documentFrequency = new HashMap<>();
+    private double averageLength;
 
     @PostConstruct
     void load() {
@@ -47,41 +51,36 @@ public class KnowledgeBase {
             Resource[] resources = resolver.getResources("classpath*:assistant/kb/*.md");
             for (Resource resource : resources) {
                 String content = StreamUtils.copyToString(resource.getInputStream(), StandardCharsets.UTF_8);
-                String name = documentName(resource.getFilename());
-                for (KbChunk chunk : split(name, content)) {
+                for (KbChunk chunk : split(documentName(resource.getFilename()), content)) {
                     index(chunk);
                 }
             }
-            log.info("Assistant knowledge base loaded: {} chunks from {} documents",
-                    chunks.size(), resources.length);
+            averageLength = chunks.stream().mapToInt(IndexedChunk::length).average().orElse(1);
+            log.info("Assistant knowledge base loaded: {} chunks from {} documents", chunks.size(), resources.length);
         } catch (IOException ex) {
             log.warn("Could not load assistant knowledge base", ex);
         }
     }
 
+    /** Top {@code limit} chunks by BM25 score; chunks that share no term with the query are dropped. */
     public List<KbChunk> search(String query, int limit) {
-        Set<String> terms = tokenize(query);
+        Set<String> terms = new LinkedHashSet<>(tokenize(query));
         if (terms.isEmpty() || chunks.isEmpty()) {
             return List.of();
         }
-
         List<Scored> scored = new ArrayList<>();
         for (IndexedChunk chunk : chunks) {
-            double score = score(chunk, terms);
+            double score = bm25(chunk, terms);
             if (score > 0) {
                 scored.add(new Scored(chunk.chunk(), score));
             }
         }
-
         scored.sort((left, right) -> Double.compare(right.score(), left.score()));
-        List<KbChunk> result = new ArrayList<>();
-        for (Scored item : scored) {
-            if (result.size() >= limit) {
-                break;
-            }
-            result.add(item.chunk());
-        }
-        return result;
+        return scored.stream().limit(limit).map(Scored::chunk).toList();
+    }
+
+    public List<KbChunk> chunks() {
+        return chunks.stream().map(IndexedChunk::chunk).toList();
     }
 
     public int size() {
@@ -89,91 +88,88 @@ public class KnowledgeBase {
     }
 
     private void index(KbChunk chunk) {
-        List<String> tokens = new ArrayList<>(tokenize(
-                chunk.document() + " " + chunk.section() + " " + chunk.body()));
+        List<String> tokens = new ArrayList<>();
+        List<String> heading = tokenize(chunk.document() + " " + chunk.section());
+        for (int i = 0; i < HEADING_WEIGHT; i++) {
+            tokens.addAll(heading);
+        }
+        tokens.addAll(tokenize(chunk.body()));
+
         Map<String, Integer> frequency = new HashMap<>();
         for (String token : tokens) {
             frequency.merge(token, 1, Integer::sum);
         }
-        for (String token : frequency.keySet()) {
-            vocabulary.add(token);
-            documentFrequency.merge(token, 1, Integer::sum);
-        }
+        frequency.keySet().forEach(token -> documentFrequency.merge(token, 1, Integer::sum));
         chunks.add(new IndexedChunk(chunk, frequency, tokens.size()));
     }
 
-    private double score(IndexedChunk chunk, Set<String> queryTerms) {
+    private double bm25(IndexedChunk chunk, Set<String> queryTerms) {
+        double n = chunks.size();
         double total = 0;
-        double totalChunks = Math.max(1, chunks.size());
-
         for (String term : queryTerms) {
             Integer tf = chunk.frequency().get(term);
             if (tf == null) {
                 continue;
             }
-            int df = documentFrequency.getOrDefault(term, 1);
-            double idf = Math.log((totalChunks + 1) / (df + 0.5)) + 1;
-            double tfWeight = tf / (tf + 1.2);
-            total += idf * tfWeight;
-        }
-
-        // Headings are the strongest signal for a help page.
-        String heading = (chunk.chunk().document() + " " + chunk.chunk().section()).toLowerCase(Locale.ROOT);
-        for (String term : queryTerms) {
-            if (heading.contains(term)) {
-                total += 1.5;
-            }
+            int df = documentFrequency.getOrDefault(term, 0);
+            double idf = Math.log(1 + (n - df + 0.5) / (df + 0.5));
+            double norm = tf * (K1 + 1) / (tf + K1 * (1 - B + B * chunk.length() / averageLength));
+            total += idf * norm;
         }
         return total;
     }
 
     private static List<KbChunk> split(String document, String markdown) {
         List<KbChunk> result = new ArrayList<>();
-        String[] lines = markdown.split("\n", -1);
         String currentSection = "Overview";
         StringBuilder current = new StringBuilder();
 
-        for (String line : lines) {
+        for (String line : markdown.split("\n", -1)) {
             if (line.startsWith("## ")) {
-                if (!current.toString().isBlank()) {
-                    result.add(new KbChunk(document, currentSection, current.toString()));
-                }
+                addIfUseful(result, document, currentSection, current.toString());
                 currentSection = line.substring(3).trim();
                 current.setLength(0);
-            } else {
+            } else if (!line.startsWith("# ")) { // the page title is already the document name
                 current.append(line).append('\n');
             }
         }
-        if (!current.toString().isBlank()) {
-            result.add(new KbChunk(document, currentSection, current.toString()));
-        }
+        addIfUseful(result, document, currentSection, current.toString());
         return result;
     }
 
-    static Set<String> tokenize(String text) {
-        if (text == null) {
-            return Set.of();
+    private static void addIfUseful(List<KbChunk> result, String document, String section, String body) {
+        if (!body.isBlank()) {
+            result.add(new KbChunk(document, section, body));
         }
-        String cleaned = text.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", " ");
-        Set<String> terms = new HashSet<>();
-        for (String token : Arrays.asList(cleaned.split("\\s+"))) {
-            if (token.length() < 2 || STOP_WORDS.contains(token)) {
-                continue;
+    }
+
+    /** Lower-cased word tokens without stop words; duplicates are kept so term frequency counts. */
+    public static List<String> tokenize(String text) {
+        if (text == null) {
+            return Collections.emptyList();
+        }
+        String cleaned = text.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", " ").trim();
+        if (cleaned.isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<String> terms = new ArrayList<>();
+        for (String token : cleaned.split("\\s+")) {
+            if (token.length() >= 2 && !STOP_WORDS.contains(token)) {
+                terms.add(token);
             }
-            terms.add(token);
         }
         return terms;
     }
 
     private static String documentName(String filename) {
-        if (filename == null) {
+        if (filename == null || filename.isBlank()) {
             return "Help";
         }
         String base = filename.replaceFirst("\\.md$", "").replace('-', ' ');
         return Character.toUpperCase(base.charAt(0)) + base.substring(1);
     }
 
-    private record IndexedChunk(KbChunk chunk, Map<String, Integer> frequency, int tokenCount) {
+    private record IndexedChunk(KbChunk chunk, Map<String, Integer> frequency, int length) {
     }
 
     private record Scored(KbChunk chunk, double score) {
