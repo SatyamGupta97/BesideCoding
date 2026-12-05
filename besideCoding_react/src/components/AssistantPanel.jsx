@@ -20,6 +20,79 @@ const PROBLEM_SUGGESTIONS = [
   "How do I submit an answer?",
 ];
 
+const ACTION_RESULT_STYLE = {
+  EXECUTED: "text-green-300",
+  FAILED: "text-red-300",
+  REJECTED: "text-neutral-400",
+};
+
+/**
+ * Approve / Reject card for a write the assistant proposed. Nothing happens on the server until
+ * the user clicks Approve; the server re-checks ownership, expiry and single use.
+ */
+const ApprovalCard = ({ action, onDecision }) => {
+  const [busy, setBusy] = useState(false);
+  const decided = action.status && action.status !== "PENDING";
+  const details = action.details || {};
+
+  const decide = async (verb) => {
+    setBusy(true);
+    try {
+      const res = await fetch(`${API_BASE_URL}api/assistant/actions/${action.id}/${verb}`, {
+        method: "POST",
+        credentials: "include",
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        onDecision({ ...action, ...data });
+      } else {
+        onDecision({ ...action, status: "FAILED", result: data.message || `Request failed (${res.status})` });
+      }
+    } catch {
+      onDecision({ ...action, status: "FAILED", result: "Could not reach the server." });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="mr-4 rounded-lg border border-amber-600/60 bg-amber-900/10 px-3 py-2 text-[13px]">
+      <p className="text-[11px] font-semibold uppercase tracking-wide text-amber-300">Needs your approval</p>
+      <p className="mt-1 text-neutral-100">{action.summary}</p>
+      {action.type === "POST_DISCUSSION" && (
+        <div className="mt-2 rounded border border-neutral-700 bg-[#1e1e1e] p-2 text-[12px] text-neutral-300">
+          <p className="font-semibold text-neutral-100">{details.title}</p>
+          <p className="mt-1 whitespace-pre-wrap">{details.description}</p>
+        </div>
+      )}
+      {decided ? (
+        <p className={`mt-2 text-[12px] ${ACTION_RESULT_STYLE[action.status] || "text-neutral-300"}`}>
+          {action.status === "REJECTED" ? "Rejected. Nothing was changed." : action.result || action.status}
+        </p>
+      ) : (
+        <div className="mt-2 flex gap-2">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => decide("approve")}
+            className="rounded bg-[#34ad48] px-3 py-1 text-xs font-semibold text-white hover:bg-[#2c9440] disabled:opacity-50"
+          >
+            Approve
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => decide("reject")}
+            className="rounded border border-neutral-600 px-3 py-1 text-xs text-neutral-200 hover:bg-neutral-700 disabled:opacity-50"
+          >
+            Reject
+          </button>
+        </div>
+      )}
+    </div>
+  );
+};
+
 function parseEvent(rawBlock) {
   let event = "message";
   const dataLines = [];
@@ -71,7 +144,23 @@ const AssistantPanel = ({ problemId = null }) => {
   useEffect(() => {
     if (!open) return;
     inputRef.current?.focus();
+    // Show cards that are still waiting, e.g. after a page reload.
+    fetch(`${API_BASE_URL}api/assistant/actions/pending`, { credentials: "include" })
+      .then((res) => (res.ok ? res.json() : []))
+      .then((pending) => {
+        if (!Array.isArray(pending) || pending.length === 0) return;
+        setMessages((prev) => {
+          const shown = new Set(prev.filter((m) => m.action).map((m) => m.action.id));
+          const missing = pending.filter((a) => !shown.has(a.id)).map((action) => ({ role: "action", action }));
+          return missing.length ? [...prev, ...missing] : prev;
+        });
+      })
+      .catch(() => {});
   }, [open]);
+
+  const updateAction = (updated) => {
+    setMessages((prev) => prev.map((m) => (m.action && m.action.id === updated.id ? { ...m, action: updated } : m)));
+  };
 
   useEffect(() => {
     const node = scrollRef.current;
@@ -89,6 +178,7 @@ const AssistantPanel = ({ problemId = null }) => {
     if (!text || busy) return;
 
     const history = messages
+      .filter((item) => item.role !== "action")
       .slice(-8)
       .map((item) => ({
         role: item.role === "user" ? "user" : "assistant",
@@ -155,6 +245,8 @@ const AssistantPanel = ({ problemId = null }) => {
 
           if (event === "meta" && payload && typeof payload === "object") {
             setMeta(payload);
+          } else if (event === "approval" && payload && typeof payload === "object") {
+            setMessages((prev) => [...prev, { role: "action", action: payload }]);
           } else if (event === "tool" && payload && typeof payload === "object") {
             setToolStatus(TOOL_LABELS[payload.name] || "Working...");
           } else if (event === "token") {
@@ -268,7 +360,9 @@ const AssistantPanel = ({ problemId = null }) => {
           </div>
         )}
 
-        {messages.map((message, index) => (
+        {messages.map((message, index) => message.role === "action" ? (
+          <ApprovalCard key={`action-${message.action.id}`} action={message.action} onDecision={updateAction} />
+        ) : (
           <div
             key={`${message.role}-${index}`}
             className={`whitespace-pre-wrap rounded-lg px-3 py-2 text-[13px] leading-relaxed ${

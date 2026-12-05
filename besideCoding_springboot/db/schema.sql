@@ -115,3 +115,18 @@ CREATE TABLE IF NOT EXISTS discussion (
 CREATE TABLE IF NOT EXISTS no_op_entity (
     id BIGINT PRIMARY KEY
 );
+
+-- Write actions proposed by the Ask Beside agent. They run only after the same user approves them.
+CREATE TABLE IF NOT EXISTS assistant_actions (
+    id         VARCHAR(36) PRIMARY KEY,
+    user_id    INTEGER NOT NULL REFERENCES users (id),
+    type       VARCHAR(32) NOT NULL,          -- POST_DISCUSSION | REPORT_PROBLEM
+    payload    TEXT NOT NULL,                 -- JSON arguments shown on the approval card
+    summary    TEXT NOT NULL,
+    status     VARCHAR(16) NOT NULL,          -- PENDING | EXECUTING | EXECUTED | FAILED | REJECTED
+    created_at TIMESTAMP NOT NULL,
+    expires_at TIMESTAMP NOT NULL,
+    decided_at TIMESTAMP,
+    result     TEXT
+);
+CREATE INDEX IF NOT EXISTS assistant_actions_user_status ON assistant_actions (user_id, status);

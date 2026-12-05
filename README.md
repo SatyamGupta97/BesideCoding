@@ -32,7 +32,7 @@ during live contests.
 - **Profile**: editable details and avatar, solved counts per difficulty and topic, recent activity.
 - **Contribute**: submit problems; admins approve them in a review queue before they go live.
 - **Admin**: dashboard totals, user ban and unban, problem review queue, contest create, edit and delete.
-- **Ask Beside**: streaming assistant with hybrid retrieval, tool calling and a contest lock.
+- **Ask Beside**: streaming assistant with hybrid retrieval, tool calling, human-in-the-loop approval for write actions, and a contest lock.
 
 ## Tech stack
 
@@ -83,12 +83,39 @@ A floating panel on every signed-in page. Each turn runs these steps:
    | `get_open_problem()` | Statement, topics and options of the open problem; **never the answer**; refuses while locked |
    | `get_my_progress()` | The signed-in user's own solved counts, topics and recent activity |
    | `list_contests(status)` | Active, upcoming or past contests with UTC windows |
+   | `post_discussion(title, description, type)` | **Write, needs approval**: drafts a forum post |
+   | `report_problem(reason)` | **Write, needs approval**: flags the open problem for admin review |
 
    Tools only ever see the session user's id, so they cannot read other users' data.
 4. **Stream.** Answers stream as SSE events: `meta`, `tool` (the panel shows "Searching the help
    pages..."), `token`, `blocked`, `error`, `done`. `<think>` blocks from reasoning models are
    filtered out. If the model returns no visible answer, the user gets an error instead of an
    empty reply.
+
+### Human-in-the-loop approval for write actions
+
+The agent can read on its own, but it can only **propose** writes. A write runs only after the
+user clicks **Approve** on a card in the chat:
+
+1. When the model calls `post_discussion` or `report_problem`, nothing is written. The server
+   stores a **pending action** (`assistant_actions` table: owner, type, exact payload, 15-minute
+   expiry) and streams an `approval` SSE event. The panel shows an Approve / Reject card.
+2. The model is told the action is pending, so it asks the user to review the card instead of
+   claiming it is done.
+3. `POST /api/assistant/actions/{id}/approve` runs it. The rules are enforced on the server, so
+   calling the API directly cannot skip them:
+   - **Owner only:** the lookup includes the session user, so someone else's action returns
+     `404`, as if it did not exist.
+   - **At most once:** an atomic `UPDATE ... WHERE status = 'PENDING' AND expires_at > now`
+     claims the action, and only one concurrent approval can win; the rest get `409`.
+   - **Not after expiry or rejection:** `410` for expired actions, `409` for rejected ones.
+   - **A failed run is recorded as `FAILED`**, not silently retried.
+4. Extra guards:
+   - Posting is refused during a live contest, both when proposing and again at approval time.
+   - A user can report a problem only once.
+   - At most 5 pending actions per user.
+
+`GET /api/assistant/actions/pending` lets the panel restore open cards after a reload.
 
 ### Contest lock
 
@@ -248,8 +275,8 @@ All routes are prefixed with `/api` unless noted. The acting user is always the 
 | Contests | `GET /contests/active`, `/contests/upcoming`, `/contests/past`, `/contests/{id}`, `/contests/{id}/problems`, `/contests/{id}/problem/{index}`, `/contests/{id}/leaderboard`, `/contests/{id}/submissions`, `POST /submit-contest` |
 | Participation | `POST /contest-participant/join`, `POST /contest-participant/end`, `GET /contest-participant/status` |
 | Discussions | `GET /discussions`, `POST /discussions`, `POST /discussions/filter` |
-| Admin | `GET /admin/dashboard/insights`, `GET /admin/users`, `PUT /admin/users/{id}/status`, `GET /admin/problems?status=`, `PUT /admin/problems/{id}/status`, `GET /admin/contest/all`, `POST /admin/contest/create`, `PUT /admin/contest/{id}`, `DELETE /admin/contest/delete/{id}` |
-| Assistant | `POST /assistant/chat` (SSE), `GET /assistant/status` |
+| Admin | `GET /admin/dashboard/insights`, `GET /admin/users`, `PUT /admin/users/{id}/status`, `GET /admin/problems?status=`, `GET /admin/problems/reported`, `PUT /admin/problems/{id}/status`, `GET /admin/contest/all`, `POST /admin/contest/create`, `PUT /admin/contest/{id}`, `DELETE /admin/contest/delete/{id}` |
+| Assistant | `POST /assistant/chat` (SSE), `GET /assistant/status`, `GET /assistant/actions/pending`, `POST /assistant/actions/{id}/approve`, `POST /assistant/actions/{id}/reject` |
 | Health | `GET /health` |
 
 ## Development
@@ -268,6 +295,9 @@ cd besideCoding_react && npm run build && npm run lint
 | `PasswordServiceTest` | BCrypt and the legacy-password upgrade |
 | `ContestLeaderboardServiceTest` | Scoring and tie-breaks |
 | `AssistantAgentTest` | Tool-calling loop against a scripted OpenAI-compatible stub server |
+| `AssistantActionServiceTest` | Approval rules: propose writes nothing; owner only; runs once (including a 20-thread race); expiry; rejection; failures; flood and duplicate limits |
+| `AssistantActionSecurityTest` | Approval endpoints at the HTTP layer: 401 for anonymous users, 403 from a foreign origin, session user as approver, 404 for others' actions |
+| `WriteToolsTest` | Write tools only propose; refused during live contests; argument checks |
 | `HybridRetrieverTest` | RRF fusion and fallback to BM25 |
 | `Bm25EvaluationTest` | Recall@5 and MRR@5 regression floor |
 | `ThinkFilterTest`, `RetrievalMetricsTest`, `AnswerKeyTest` | Smaller units |
