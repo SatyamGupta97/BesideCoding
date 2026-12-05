@@ -78,7 +78,7 @@ const SignInPage = () => {
     
     try {
       const res = await axios.post(API_BASE_URL + 'api/signin', {
-        email: emailOrUsername,
+        identifier: emailOrUsername,
         password: password,
       }, { withCredentials: true });
 

@@ -44,8 +44,16 @@ public class Users {
     private int user_rank = 0;
     private boolean is_admin = false;
 
-    @Column(columnDefinition = "TIMESTAMP DEFAULT CURRENT_TIMESTAMP")
+    @Column(columnDefinition = "TIMESTAMP DEFAULT CURRENT_TIMESTAMP", updatable = false)
     private Timestamp created_date;
+
+    /** JPA inserts an explicit NULL otherwise, which overrides the column default. */
+    @PrePersist
+    void onCreate() {
+        if (created_date == null) {
+            created_date = new Timestamp(System.currentTimeMillis());
+        }
+    }
 
     @Enumerated(EnumType.STRING)
     @Column(columnDefinition = "ENUM('active', 'inactive', 'banned') DEFAULT 'active'")
