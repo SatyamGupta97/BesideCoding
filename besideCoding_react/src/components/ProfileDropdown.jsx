@@ -5,11 +5,12 @@ import {
   FaFileAlt, FaTerminal, FaCog, FaEye, FaSignOutAlt, FaChevronRight
 } from 'react-icons/fa';
 import { VscAccount } from 'react-icons/vsc';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { API_BASE_URL } from '../Constants';
 
 const ProfileDropdown = ({ isOpen, onClose, avatarRef }) => {
   const dropdownRef = useRef(null);
+  const navigate = useNavigate();
   const [profileData, setProfileData] = useState(null);
   const useSessionUserId = () => {
     const [userId, setUserId] = useState(null);
@@ -69,7 +70,18 @@ const ProfileDropdown = ({ isOpen, onClose, avatarRef }) => {
     { icon: <FaTerminal />, label: 'My Playgrounds', action: () => console.log('My Playgrounds') },
     { icon: <FaCog />, label: 'Settings', action: () => console.log('Settings') },
     { icon: <FaEye />, label: 'Appearance', action: () => console.log('Appearance'), hasMore: true },
-    { icon: <FaSignOutAlt />, label: 'Sign Out', action: () => console.log('Sign Out') },
+    {
+      icon: <FaSignOutAlt />,
+      label: 'Sign Out',
+      action: async () => {
+        try {
+          await axios.post(`${API_BASE_URL}api/logout`, {}, { withCredentials: true });
+        } finally {
+          onClose();
+          navigate('/signin');
+        }
+      },
+    },
   ];
 
   return (

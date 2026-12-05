@@ -8,12 +8,13 @@ import successLoginAnimation from '../assets/Pin code Password Protection, Secur
 import withReactContent from 'sweetalert2-react-content';
 import Lottie from 'lottie-react';
 import { API_BASE_URL } from '../Constants';
+import fullLogo from '../assets/besideCoding-Full.png';
 
 const MySwal = withReactContent(Swal);
 
 const AuthPageLogo = () => (
     <div className="flex flex-col items-center mb-8">
-      <img src="src/assets/besideCoding-Full.png" alt="besideCoding Logo" className="h-[100px] w-auto" />
+      <img src={fullLogo} alt="besideCoding Logo" className="h-[100px] w-auto" />
     </div>
 );
 

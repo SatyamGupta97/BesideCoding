@@ -5,11 +5,12 @@ import axios from 'axios';
 import { useGoogleLogin } from '@react-oauth/google'; 
 import Swal from 'sweetalert2';
 import { API_BASE_URL } from '../Constants';
+import fullLogo from '../assets/besideCoding-Full.png';
 
 // --- Your components (AuthPageLogo, GoogleIcon, GitHubIcon) are unchanged ---
 const AuthPageLogo = () => (
     <div className="flex flex-col items-center mb-8">
-      <img src="src/assets/besideCoding-Full.png" alt="besideCoding Logo" className="h-[100px] w-auto" />
+      <img src={fullLogo} alt="besideCoding Logo" className="h-[100px] w-auto" />
     </div>
 );
 const GoogleIcon = () => (
@@ -50,7 +51,7 @@ const SignUpPage = () => {
         name: formData.username,
         email: formData.email,
         password: formData.password,
-      });
+      }, { withCredentials: true });
       await Swal.fire({ icon: 'success', title: 'Success!', text: 'Signup successful!' });
       navigate('/profile');
     } catch (err) {

@@ -3,7 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import Countdown from 'react-countdown';
 import { Calendar, Clock } from 'lucide-react';
-import { API_BASE_URL } from '../Constants';
+import { API_BASE_URL, parseServerDate } from '../Constants';
 
 
 // ===================================================================================
@@ -78,7 +78,7 @@ const ContestDetailPage = () => {
 
                 if (userId) {
                     const statusRes = await axios.get(`${API_BASE_URL}api/contest-participant/status`, {
-                        params: { userId, contestId },
+                        params: { contestId },
                         withCredentials: true
                     });
                     setHasEndedContest(statusRes.data.hasEnded);
@@ -100,14 +100,13 @@ const ContestDetailPage = () => {
     const handleJoinContest = async () => {
         if (!userId) {
             alert("Please log in to join the contest.");
-            navigate('/login');
+            navigate('/signin');
             return;
         }
         
         setIsJoining(true);
         try {
             const params = new URLSearchParams();
-            params.append('userId', userId);
             params.append('contestId', contestId);
 
             await axios.post(`${API_BASE_URL}api/contest-participant/join`, params, {
@@ -144,7 +143,7 @@ const ContestDetailPage = () => {
 
     const formatDateTime = (dateString, part) => {
         if (!dateString) return '';
-        const date = new Date(dateString);
+        const date = parseServerDate(dateString);
         if (part === 'date') {
             return date.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
         }
@@ -162,8 +161,8 @@ const ContestDetailPage = () => {
         return <div className="min-h-screen bg-[#0e0e0e]  p-6 text-center text-red-500">Failed to load contest. It may not exist.</div>;
     }
 
-    const start = new Date(contest.startTime);
-    const end = new Date(contest.endTime);
+    const start = parseServerDate(contest.startTime);
+    const end = parseServerDate(contest.endTime);
     const isBeforeStart = now < start;
     const isLive = now >= start && now < end;
     const isAfterEnd = now > end;
@@ -244,7 +243,7 @@ const ContestDetailPage = () => {
                         }
                     </button>
                     <button 
-                        onClick={handleJoinContest}
+                        onClick={() => (isAfterEnd ? navigate(`/contest/${contestId}/problem-list`) : handleJoinContest())}
                         disabled={isBeforeStart || (isLive && cannotParticipate)}
                         className={`flex items-center gap-2 px-5 py-2 rounded-lg border font-medium transition-all ${(isBeforeStart || (isLive && hasEndedContest)) ? 'bg-gray-800 text-gray-500 border-gray-700 cursor-not-allowed' : 'bg-[#1e1e1e] hover:bg-[#2e2e2e] text-white border-gray-600'}`}
                     >

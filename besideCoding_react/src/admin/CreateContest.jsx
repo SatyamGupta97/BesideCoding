@@ -3,7 +3,7 @@ import axios from 'axios';
 import AddProblemModal from './AddProblemModal';
 import NewProblemForm from './NewProblemForm';
 import { useNavigate } from 'react-router-dom';
-import { API_BASE_URL } from '../Constants';
+import { API_BASE_URL, localInputToUtc } from '../Constants';
 
 const CreateContest = () => {
   const navigate = useNavigate();
@@ -13,6 +13,7 @@ const CreateContest = () => {
     description: '',
     startTime: '',
     endTime: '',
+    visible: true,
   });
 
   const [selectedProblems, setSelectedProblems] = useState([]);
@@ -78,6 +79,9 @@ const CreateContest = () => {
     setIsCreating(true);
     const payload = {
       ...form,
+      // The API stores contest windows in UTC; the inputs are in the admin's local time.
+      startTime: localInputToUtc(form.startTime),
+      endTime: localInputToUtc(form.endTime),
       problems: selectedProblems.map((p) => ({
         id: p.id || null,
         title: p.title,
@@ -91,9 +95,9 @@ const CreateContest = () => {
         withCredentials: true,
       });
       alert('Contest created successfully!');
-      navigate('/admin/contests'); // redirect to contest list page
+      navigate('/admin/contest');
     } catch (err) {
-      alert('Error creating contest: ' + err.message);
+      alert('Error creating contest: ' + (err.response?.data?.message || err.message));
     } finally {
       setIsCreating(false);
     }
@@ -197,6 +201,16 @@ const CreateContest = () => {
                     />
                   </div>
                 </div>
+
+                <label className="flex items-center gap-3 text-slate-300 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={form.visible}
+                    onChange={(e) => setForm({ ...form, visible: e.target.checked })}
+                    className="h-4 w-4 accent-blue-500"
+                  />
+                  Visible to users
+                </label>
               </div>
             </div>
 

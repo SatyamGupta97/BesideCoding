@@ -4,7 +4,7 @@ import { Link, useNavigate } from 'react-router-dom'; // Import Link and useNavi
 import Lottie from "lottie-react";
 import dashboardAnimation from "../assets/dashboard-animation.json";
 import transitionAnimation from "../assets/transition-animation.json";
-import { API_BASE_URL } from '../Constants';
+import logo from '../assets/besideCoding-Logo.png';
 
 function LandingPage() {
   const exploreRef = useRef(null);
@@ -45,7 +45,7 @@ function LandingPage() {
         >
           <div className="flex items-center">
             <img
-              src="src/assets/besideCoding-Logo.png"
+              src={logo}
               alt="besideCoding Logo"
               className="h-8 w-8 mr-2 rounded-md"
             />

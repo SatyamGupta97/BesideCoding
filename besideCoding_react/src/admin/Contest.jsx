@@ -1,11 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
-import { API_BASE_URL } from '../Constants';
+import { API_BASE_URL, localInputToUtc, parseServerDate, utcToLocalInput } from '../Constants';
 
 function Contest() {
   const [contests, setContests] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [editing, setEditing] = useState(null); // form state for the contest being edited
+  const [saving, setSaving] = useState(false);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -43,11 +45,40 @@ function Contest() {
       setContests((prev) => prev.filter((contest) => contest.id !== id));
     } catch (err) {
       console.error('Failed to delete contest', err);
+      alert(err.response?.data?.message || 'Could not delete the contest.');
     }
   };
 
   const handleUpdate = (id) => {
-    alert(`Update contest ID: ${id}`);
+    const contest = contests.find((c) => c.id === id);
+    if (!contest) return;
+    setEditing({
+      id: contest.id,
+      title: contest.title || '',
+      description: contest.description || '',
+      startTime: utcToLocalInput(contest.startTime),
+      endTime: utcToLocalInput(contest.endTime),
+      visible: Boolean(contest.visible),
+    });
+  };
+
+  const saveEdit = async () => {
+    setSaving(true);
+    try {
+      const res = await axios.put(`${API_BASE_URL}api/admin/contest/${editing.id}`, {
+        title: editing.title,
+        description: editing.description,
+        startTime: localInputToUtc(editing.startTime),
+        endTime: localInputToUtc(editing.endTime),
+        visible: editing.visible,
+      }, { withCredentials: true });
+      setContests((prev) => prev.map((c) => (c.id === editing.id ? res.data : c)));
+      setEditing(null);
+    } catch (err) {
+      alert(err.response?.data?.message || 'Could not save the contest.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleCreateContest = () => {
@@ -55,7 +86,7 @@ function Contest() {
   };
 
   const formatDateTime = (dateString) => {
-    return new Date(dateString).toLocaleDateString('en-US', {
+    return parseServerDate(dateString).toLocaleDateString('en-US', {
       year: 'numeric',
       month: 'short',
       day: 'numeric',
@@ -203,6 +234,50 @@ function Contest() {
           </div>
         )}
       </div>
+
+      {editing && (
+        <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg p-6 space-y-4">
+            <h2 className="text-xl font-bold text-gray-900">Edit contest</h2>
+            <input
+              value={editing.title}
+              onChange={(e) => setEditing({ ...editing, title: e.target.value })}
+              placeholder="Title"
+              className="w-full border border-gray-300 rounded-lg px-3 py-2"
+            />
+            <textarea
+              rows={3}
+              value={editing.description}
+              onChange={(e) => setEditing({ ...editing, description: e.target.value })}
+              placeholder="Description"
+              className="w-full border border-gray-300 rounded-lg px-3 py-2"
+            />
+            <div className="grid grid-cols-2 gap-3">
+              <label className="text-sm text-gray-600">Start
+                <input type="datetime-local" value={editing.startTime}
+                  onChange={(e) => setEditing({ ...editing, startTime: e.target.value })}
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 mt-1" />
+              </label>
+              <label className="text-sm text-gray-600">End
+                <input type="datetime-local" value={editing.endTime}
+                  onChange={(e) => setEditing({ ...editing, endTime: e.target.value })}
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 mt-1" />
+              </label>
+            </div>
+            <label className="flex items-center gap-2 text-sm text-gray-700">
+              <input type="checkbox" checked={editing.visible}
+                onChange={(e) => setEditing({ ...editing, visible: e.target.checked })} />
+              Visible to users
+            </label>
+            <div className="flex justify-end gap-3 pt-2">
+              <button onClick={() => setEditing(null)} className="px-4 py-2 rounded-lg bg-gray-100 hover:bg-gray-200">Cancel</button>
+              <button onClick={saveEdit} disabled={saving} className="px-4 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50">
+                {saving ? 'Saving...' : 'Save'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

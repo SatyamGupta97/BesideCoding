@@ -136,7 +136,6 @@ const ProblemDetail = () => {
   useEffect(() => {
     if (problemRouteId && userId) { // Ensure userId is available
       axios.get(`${API_BASE_URL}api/problems/${problemRouteId}/interactions`, {
-        params: { userId },
         withCredentials: true
       })
       .then(response => {
@@ -195,10 +194,7 @@ const ProblemDetail = () => {
     try {
       const res = await axios.post(
         `${API_BASE_URL}api/problems/${problemRouteId}/interact`,
-        {
-          userId: userId,
-          status: statusToSendToApi,
-        },
+        { status: statusToSendToApi },
         { withCredentials: true }
       );
 
@@ -239,7 +235,6 @@ const ProblemDetail = () => {
       const res = await axios.post(API_BASE_URL + "api/submit", // Using axios for consistency
         {
           problemId: problem.id,
-          userId: userId,
           answer: answer
         },
         { withCredentials: true }
@@ -248,7 +243,7 @@ const ProblemDetail = () => {
       if (res.data && res.data.status === "solved") {
         toast.success("✅ Correct Answer!", { position: "top-center" });
         setIsSolved(true);
-      } else if (res.data && res.data.status === "failed") {
+      } else if (res.data && res.data.status === "unsolved") {
         toast.error("❌ Wrong Answer", { position: "top-center" });
         setIsSolved(false); // Explicitly set to false on wrong answer
       } else {
