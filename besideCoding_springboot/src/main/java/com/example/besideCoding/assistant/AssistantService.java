@@ -22,6 +22,8 @@ import com.example.besideCoding.assistant.llm.LlmException;
 import com.example.besideCoding.assistant.llm.LlmMessage;
 import com.example.besideCoding.assistant.retrieval.HybridRetriever;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -40,6 +42,7 @@ public class AssistantService {
                     + "how do i (solve|approach|start)|help me (solve|with the problem))\\b");
 
     private static final int MAX_MESSAGE_CHARS = 4000;
+    private static final ObjectMapper JSON = new ObjectMapper();
 
     private final AssistantProperties properties;
     private final HybridRetriever retriever;
@@ -124,7 +127,7 @@ public class AssistantService {
                 ToolContext toolContext = new ToolContext(userId, problem, locked,
                         action -> sendQuietly(emitter, "approval", action));
                 agent.run(messages, toolContext,
-                        token -> sendQuietly(emitter, "token", token),
+                        token -> sendQuietly(emitter, "token", jsonString(token)),
                         tool -> sendQuietly(emitter, "tool", Map.of("name", tool)));
                 sendQuietly(emitter, "done", Map.of("ok", true));
             } catch (LlmException ex) {
@@ -148,6 +151,18 @@ public class AssistantService {
         } catch (Exception ex) {
             // The browser closed the stream; nothing useful left to do.
             log.debug("Dropping assistant event {} after disconnect", event, ex);
+        }
+    }
+
+    /**
+     * Tokens are sent as JSON strings ({@code " world"}), not raw text: a token's leading space or
+     * line break is part of the answer, and raw SSE data lines lose it in some parsers.
+     */
+    private static String jsonString(String token) {
+        try {
+            return JSON.writeValueAsString(token);
+        } catch (Exception ex) {
+            return "\"\"";
         }
     }
 
