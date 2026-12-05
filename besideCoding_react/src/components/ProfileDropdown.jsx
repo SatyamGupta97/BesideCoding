@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import axios from 'axios';
 import {
   FaListAlt, FaBook, FaLightbulb, FaChartPie, FaCoins, FaFlask,
-  FaFileAlt, FaTerminal, FaCog, FaEye, FaSignOutAlt, FaChevronRight
+  FaFileAlt, FaCog, FaEye, FaSignOutAlt, FaChevronRight
 } from 'react-icons/fa';
 import { VscAccount } from 'react-icons/vsc';
 import { Link, useNavigate } from 'react-router-dom';
@@ -67,7 +67,6 @@ const ProfileDropdown = ({ isOpen, onClose, avatarRef }) => {
   const listItems = [
     { icon: <FaFlask />, label: 'Try New Features', action: () => console.log('Try New Features') },
     { icon: <FaFileAlt />, label: 'Orders', action: () => console.log('Orders') },
-    { icon: <FaTerminal />, label: 'My Playgrounds', action: () => console.log('My Playgrounds') },
     { icon: <FaCog />, label: 'Settings', action: () => console.log('Settings') },
     { icon: <FaEye />, label: 'Appearance', action: () => console.log('Appearance'), hasMore: true },
     {

@@ -120,7 +120,7 @@ const CreateContest = () => {
             Create New Contest
           </h1>
           <p className="text-slate-400 text-lg">
-            Set up your programming contest with problems and schedule
+            Pick the questions and the time window for a timed round
           </p>
           <div className="w-24 h-1 bg-gradient-to-r from-blue-500 to-purple-500 mx-auto mt-4 rounded-full"></div>
         </div>
