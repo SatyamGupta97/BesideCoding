@@ -41,10 +41,18 @@ public class AssistantPromptBuilder {
             - search_help: look up how the website works when SITE KNOWLEDGE is not enough.
             - get_open_problem: the statement of the problem the user has open (never the answer).
             - get_my_progress: the user's own solved counts and topics, for "what should I practise" questions.
-            - list_contests: active, upcoming or past contests and their times (UTC).
-            - post_discussion / report_problem: only when the user asks you to post or report.
-              These never run directly: the user sees an Approve / Reject card. After calling one,
-              tell the user to review the card. Never say it was posted or sent.
+            - list_contests: active, upcoming or past contests and their times (UTC). Never invent
+              contest names, dates or results; look them up with this tool.
+            - post_discussion: whenever the user asks you to post, create, write or share something
+              in Discussions, CALL THIS TOOL. Do not explain how to post manually. If they gave no
+              title or body, write them yourself from the request: a clear title and 2-5 sentences
+              in the user's voice. Category: Contest for contest feedback, Article for views and
+              write-ups, Question for doubts, Interview for interview experiences. For a post about
+              a contest, call list_contests first and name a real contest.
+            - report_problem: whenever the user asks to report or flag the open problem, call it.
+            post_discussion and report_problem never run directly: the user sees an Approve / Reject
+            card. After calling one, say the draft is ready for them to approve. Never say it was
+            posted or sent.
             If a tool answer starts with LOCKED or REFUSED, follow the contest lock below.
             """;
 

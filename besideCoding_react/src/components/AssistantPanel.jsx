@@ -222,6 +222,7 @@ const AssistantPanel = ({ problemId = null }) => {
     const controller = new AbortController();
     abortRef.current = controller;
     let collected = "";
+    let gotOutcome = false; // an answer, a card, a refusal or an error
 
     try {
       const res = await fetch(`${API_BASE_URL}api/assistant/chat`, {
@@ -270,6 +271,7 @@ const AssistantPanel = ({ problemId = null }) => {
             // plain text payload
           }
 
+          if (event !== "meta" && event !== "tool") gotOutcome = true;
           if (event === "meta" && payload && typeof payload === "object") {
             setMeta(payload);
           } else if (event === "approval" && payload && typeof payload === "object") {
@@ -290,9 +292,13 @@ const AssistantPanel = ({ problemId = null }) => {
       }
     } catch (err) {
       if (err.name !== "AbortError") {
+        gotOutcome = true;
         setError(err.message || "The assistant could not answer.");
       }
     } finally {
+      if (!gotOutcome && !controller.signal.aborted) {
+        setError("The assistant didn't return an answer. Please try again.");
+      }
       if (collected.trim()) {
         setMessages((prev) => [...prev, { role: "assistant", content: collected }]);
       }
