@@ -30,6 +30,8 @@ public class ContestSubmission {
 
     @PrePersist
     public void onCreate() {
-        this.submittedAt = new Timestamp(System.currentTimeMillis());
+        if (this.submittedAt == null) {
+            this.submittedAt = new Timestamp(System.currentTimeMillis());
+        }
     }
 }

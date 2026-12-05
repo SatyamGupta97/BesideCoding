@@ -43,6 +43,7 @@ const NewProblemForm = ({ onSubmit, mode = "standalone" }) => {
     try {
       const res = await fetch(API_BASE_URL + 'api/problems/contribute', {
         method: 'POST',
+        credentials: 'include',
         headers: {
           'Content-Type': 'application/json',
         },

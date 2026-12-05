@@ -2,12 +2,12 @@ import React, { useEffect, useState } from 'react';
 import { FaPen } from 'react-icons/fa';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom'; // Make sure useNavigate is imported
-import { API_BASE_URL } from '../Constants';
+import { API_BASE_URL, parseServerDate } from '../Constants';
 
 // TIME AGO HELPER FUNCTION
 const formatTimeAgo = (dateString) => {
   if (!dateString) return '';
-  const date = new Date(dateString);
+  const date = parseServerDate(dateString);
   const now = new Date();
   const seconds = Math.round((now - date) / 1000);
   
@@ -38,7 +38,7 @@ const formatTimeAgo = (dateString) => {
     const weeks = Math.floor(seconds / intervals.week);
     return `${weeks} week${weeks > 1 ? 's' : ''} ago`;
   }
-  if (seconds < intervals.month) {
+  if (seconds < intervals.year) {
     const months = Math.floor(seconds / intervals.month);
     return `${months} month${months > 1 ? 's' : ''} ago`;
   }
@@ -146,7 +146,10 @@ const ProfilePage = () => {
         setShowEditModal(false);
         window.location.reload();
       })
-      .catch((err) => console.error("Edit profile failed:", err));
+      .catch((err) => {
+        console.error("Edit profile failed:", err);
+        alert(err.response?.data || "Could not update your profile.");
+      });
   };
 
   if (userId === null) return <div className="text-white p-4">Please log in to view your profile.</div>;
@@ -256,7 +259,6 @@ const ProfilePage = () => {
         {/* 👇 UPDATED SUBMISSION LIST 👇 */}
         <ul className="space-y-2">
           {profileData.recentSubmissions.slice(0, 5).map((item, idx) => (
-            console.log(item),    
             <li 
               key={item.problemId || idx}
               className="flex justify-between items-center bg-[#1e1e1e] p-4 rounded-lg hover:bg-neutral-700/60 transition cursor-pointer"

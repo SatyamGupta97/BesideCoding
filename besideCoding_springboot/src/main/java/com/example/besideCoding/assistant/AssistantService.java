@@ -12,19 +12,21 @@ import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
+import com.example.besideCoding.assistant.agent.AssistantAgent;
+import com.example.besideCoding.assistant.agent.ToolContext;
 import com.example.besideCoding.assistant.context.ProblemContext;
 import com.example.besideCoding.assistant.context.ProblemContextService;
 import com.example.besideCoding.assistant.contest.ContestLockService;
 import com.example.besideCoding.assistant.kb.KbChunk;
-import com.example.besideCoding.assistant.kb.KnowledgeBase;
+import com.example.besideCoding.assistant.llm.LlmException;
 import com.example.besideCoding.assistant.llm.LlmMessage;
-import com.example.besideCoding.assistant.llm.OpenAiStreamingClient;
+import com.example.besideCoding.assistant.retrieval.HybridRetriever;
 
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * Orchestrates one assistant turn: validate, apply the contest lock, retrieve help, build
- * prompts and relay streamed tokens back to the browser over SSE.
+ * Orchestrates one assistant turn: validate, apply the contest lock, retrieve help with hybrid
+ * search, run the tool-calling agent and relay streamed tokens back to the browser over SSE.
  */
 @Service
 @Slf4j
@@ -34,34 +36,35 @@ public class AssistantService {
     private static final Pattern HINT_REQUEST = Pattern.compile(
             "(?i)\\b(hint|hints|solution|solve|solved|approach|algorithm|logic|answer|ans|"
                     + "pseudocode|complexity|optimis|optimiz|edge case|test case|dry run|"
+                    + "formula|shortcut|trick|eliminate|rule out|correct option|right option|which option|"
                     + "how do i (solve|approach|start)|help me (solve|with the problem))\\b");
 
     private static final int MAX_MESSAGE_CHARS = 4000;
 
     private final AssistantProperties properties;
-    private final KnowledgeBase knowledgeBase;
+    private final HybridRetriever retriever;
     private final ProblemContextService problemContextService;
     private final ContestLockService contestLockService;
     private final AssistantPromptBuilder promptBuilder;
-    private final OpenAiStreamingClient llmClient;
+    private final AssistantAgent agent;
     private final AssistantRateLimiter rateLimiter;
     private final Executor executor;
 
     public AssistantService(
             AssistantProperties properties,
-            KnowledgeBase knowledgeBase,
+            HybridRetriever retriever,
             ProblemContextService problemContextService,
             ContestLockService contestLockService,
             AssistantPromptBuilder promptBuilder,
-            OpenAiStreamingClient llmClient,
+            AssistantAgent agent,
             AssistantRateLimiter rateLimiter,
             @Qualifier("assistantExecutor") Executor executor) {
         this.properties = properties;
-        this.knowledgeBase = knowledgeBase;
+        this.retriever = retriever;
         this.problemContextService = problemContextService;
         this.contestLockService = contestLockService;
         this.promptBuilder = promptBuilder;
-        this.llmClient = llmClient;
+        this.agent = agent;
         this.rateLimiter = rateLimiter;
         this.executor = executor;
     }
@@ -107,26 +110,25 @@ public class AssistantService {
                 return;
             }
 
-            List<KbChunk> chunks = knowledgeBase.search(question, properties.getTopKChunks());
+            List<KbChunk> chunks = retriever.search(question, properties.getTopKChunks(), properties.getRetrieval().getMode());
             List<LlmMessage> messages = promptBuilder.build(
                     problem, locked, chunks, request.history(), question);
 
             send(emitter, "meta", Map.of(
                     "locked", locked,
                     "problemTitle", problem.map(ProblemContext::title).orElse(""),
+                    "retrieval", retriever.isDenseReady() ? properties.getRetrieval().getMode().name().toLowerCase() : "lexical",
                     "sources", chunks.stream().map(KbChunk::section).distinct().toList()));
 
-            llmClient.stream(
-                    messages,
-                    token -> sendQuietly(emitter, "token", token),
-                    () -> {
-                        sendQuietly(emitter, "done", Map.of("ok", true));
-                        complete(emitter);
-                    },
-                    error -> {
-                        sendQuietly(emitter, "error", Map.of("message", error));
-                        complete(emitter);
-                    });
+            try {
+                agent.run(messages, new ToolContext(userId, problem, locked),
+                        token -> sendQuietly(emitter, "token", token),
+                        tool -> sendQuietly(emitter, "tool", Map.of("name", tool)));
+                sendQuietly(emitter, "done", Map.of("ok", true));
+            } catch (LlmException ex) {
+                sendQuietly(emitter, "error", Map.of("message", ex.getMessage()));
+            }
+            complete(emitter);
         } catch (Exception ex) {
             log.warn("Assistant turn failed", ex);
             fail(emitter, "Something went wrong while answering. Please try again.");

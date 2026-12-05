@@ -1,10 +1,20 @@
 # besideCoding
 
-A coding-practice platform for interview preparation: a searchable problem bank, timed
-contests with leaderboards, community discussions, progress tracking, an admin console, and
-an in-app assistant that can explain the site or coach you through a problem.
+A practice platform for the **non-coding sections of online assessments (OAs)**: Aptitude,
+Operating Systems, DBMS, Computer Networks and OOPS, asked as multiple-choice or
+numerical-answer questions. Most OAs pair a coding round with an MCQ round; there are mature
+platforms for the coding round (LeetCode and others), but little focused practice for the MCQ
+round. besideCoding fills that gap.
 
-The repository contains two applications:
+**Why the name?** LeetCode covers the coding questions; besideCoding covers everything that sits
+*beside* coding in an OA.
+
+It has a question bank filtered by subject, topic, difficulty and company, timed contests that
+mirror an OA section, explained solutions, community discussions, progress tracking, an admin
+console, and **Ask Beside**, an in-app assistant that answers questions about the site and
+explains questions step by step. It uses hybrid retrieval (BM25 plus embeddings, optionally stored in
+ChromaDB) and OpenAI-style tool calling, and a server-enforced contest lock stops it giving hints
+during live contests.
 
 | Folder | What it is |
 | --- | --- |
@@ -13,179 +23,221 @@ The repository contains two applications:
 
 ## Features
 
-- **Problems** - browse with category, topic, company and search filters; multiple-choice and
-  integer answers; likes/dislikes; written solutions.
-- **Contests** - active, upcoming and past contests, join/end participation, contest
-  submissions, leaderboards and post-contest solutions.
-- **Discussions** - posts in four categories (Question, Article, Contest, Interview).
-- **Profile** - editable details and avatar, solved counts per difficulty, submissions by
-  language, recent activity.
-- **Contribute** - submit new problems for admin review.
-- **Admin** - dashboard statistics, users, problems, contests and reports.
-- **Ask Beside** - streaming assistant for site help and problem hints, with a server-enforced
-  contest lock.
+- **Questions**: Aptitude, OS, DBMS, CN and OOPS; MCQ and numerical answers graded instantly;
+  subject, topic, company and title-search filters (applied on the server); likes and dislikes;
+  written explanations.
+- **Contests**: timed rounds that mirror an OA section; join and end participation; graded
+  submissions; leaderboard; post-contest solutions.
+- **Discussions**: posts in four categories (Question, Article, Contest, Interview).
+- **Profile**: editable details and avatar, solved counts per difficulty and topic, recent activity.
+- **Contribute**: submit problems; admins approve them in a review queue before they go live.
+- **Admin**: dashboard totals, user ban and unban, problem review queue, contest create, edit and delete.
+- **Ask Beside**: streaming assistant with hybrid retrieval, tool calling and a contest lock.
 
 ## Tech stack
 
 | Layer | Choice |
 | --- | --- |
-| Client | React 19, React Router 7, Vite 6, Tailwind CSS 4, axios, Zustand, Recharts, SweetAlert2 |
+| Client | React 19, React Router 7, Vite 6, Tailwind CSS 4, axios, Recharts, SweetAlert2 |
 | API | Spring Boot 3.5, Spring Web, Spring Data JPA, Spring Security, Lombok |
-| Database | PostgreSQL (`ddl-auto=none`, schema must already exist) |
-| Auth | Username/password or Google, session cookie (`HttpSession`) |
+| Database | PostgreSQL; schema in `besideCoding_springboot/db/schema.sql` |
+| Auth | E-mail and password (BCrypt) or Google; session cookie |
 | Media | Cloudinary for profile pictures |
-| AI | Any OpenAI-compatible chat-completions endpoint, called over HTTP with SSE streaming |
+| AI | Any OpenAI-compatible chat and embeddings endpoint (OpenAI, Ollama, ...); optional ChromaDB |
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-  spa["React SPA (Vite)"] -->|"axios + cookies"| api["Spring Boot API"]
-  spa -->|"SSE /api/assistant/chat"| asst["Assistant service"]
+  spa["React SPA (Vite)"] -->|"axios + session cookie"| api["Spring Boot API"]
+  spa -->|"SSE /api/assistant/chat"| agent["Ask Beside agent"]
   api --> db[("PostgreSQL")]
   api --> cloud["Cloudinary"]
-  api --> google["Google Identity"]
-  asst --> db
-  asst --> kb["Help knowledge base (classpath markdown)"]
-  asst --> llm["OpenAI-compatible model"]
+  api --> google["Google OAuth"]
+  agent --> retr["Hybrid retriever<br/>BM25 + embeddings, RRF"]
+  retr --> vs[("Vector store<br/>in-memory or ChromaDB")]
+  agent --> tools["Tools: search_help, get_open_problem,<br/>get_my_progress, list_contests"]
+  tools --> db
+  agent --> llm["OpenAI-compatible model"]
 ```
-
-The client talks to the API with the session cookie (`withCredentials: true`). The assistant
-streams answers over server-sent events; the token never reaches the browser.
-
-## Repository layout
-
-```
-besideCoding_react/
-  src/
-    pages/            problem, contest, discussion and profile pages
-    admin/            admin dashboard and management screens
-    components/       navbar, dropdowns, AssistantPanel, auth helpers
-    layouts/          user and admin shells
-  vite.config.js
-besideCoding_springboot/
-  src/main/java/com/example/besideCoding/
-    problem/ contest/ contestparticipation/ contestsubmission/
-    discussion/ submission/ profile/ signup/ dashboard/
-    assistant/        Ask Beside: controller, service, retrieval, model client
-  src/main/resources/
-    application.properties.example
-    assistant/kb/     help pages the assistant retrieves from
-  src/test/java/      unit tests for the help retrieval
-```
-
-## Getting started
-
-### Prerequisites
-
-- JDK 17 or newer
-- Node.js 18 or newer
-- PostgreSQL 13+ (local instance or a managed one)
-
-### 1. Database
-
-The API runs with `spring.jpa.hibernate.ddl-auto=none` and the repository contains **no
-migrations**, so it expects an existing schema. The tables it maps are:
-
-`users`, `problems`, `problem_like`, `problem_submitted`, `contests`, `contest_problem`,
-`contest_participant`, `contest_submission`, `discussions`.
-
-Create those tables with your own tooling before starting the API.
-
-### 2. API
-
-```bash
-cd besideCoding_springboot
-cp src/main/resources/application.properties.example src/main/resources/application.properties
-# edit the copy: datasource, Cloudinary, Google client id, assistant key
-./mvnw spring-boot:run
-```
-
-The API listens on `http://localhost:8080`. `GET /health` returns `{"status":"UP"}`.
-
-`application.properties` is ignored by git. Every value can also be supplied as an environment
-variable instead:
-
-| Property | Environment variable |
-| --- | --- |
-| `spring.datasource.url` | `SPRING_DATASOURCE_URL` |
-| `spring.datasource.username` | `SPRING_DATASOURCE_USERNAME` |
-| `spring.datasource.password` | `SPRING_DATASOURCE_PASSWORD` |
-| `cloudinary.cloud_name` | `CLOUDINARY_CLOUD_NAME` |
-| `cloudinary.api_key` | `CLOUDINARY_API_KEY` |
-| `cloudinary.api_secret` | `CLOUDINARY_API_SECRET` |
-| `google.client.id` | `GOOGLE_CLIENT_ID` |
-| `assistant.api-key` | `ASSISTANT_API_KEY` |
-
-### 3. Client
-
-```bash
-cd besideCoding_react
-npm install
-echo "VITE_API_BASE_URL=http://localhost:8080/" > .env
-npm run dev
-```
-
-The client is served on `http://localhost:5173`.
-
-> `VITE_API_BASE_URL` **must end with a slash**. Most calls are written as
-> `${API_BASE_URL}api/...`, so a value without the slash produces `http://localhost:8080api/...`.
-
-`server.servlet.session.cookie.secure=true` is set in the example configuration, which requires
-HTTPS. Browsers treat `http://localhost` as a secure context, so local development works, but
-plain HTTP on a remote host will not keep the session.
 
 ## Ask Beside
 
-A floating panel in the bottom-right corner of every signed-in page. It answers two kinds of
-questions:
+A floating panel on every signed-in page. Each turn runs these steps:
 
-1. **How the site works** - editing a profile, changing an avatar, submitting an answer, joining
-   a contest, contributing a problem.
-2. **The problem that is open** - what the statement is asking and progressive hints.
+1. **Guard.** The server checks the user's session and hourly limit, then applies the contest
+   lock. Hint requests that arrive while locked are refused before any model call.
+2. **Retrieve.** The question is matched against the help pages
+   (`src/main/resources/assistant/kb/*.md`, split on `##` headings) with **hybrid retrieval**:
+   - **BM25** (Okapi, k1 = 1.2, b = 0.75, heading terms counted twice), and
+   - **dense retrieval**: chunks are embedded through any OpenAI-compatible `/embeddings`
+     endpoint and stored in an in-memory cosine index or in **ChromaDB** (HTTP v2 API).
+   - The two rankings are merged with **Reciprocal Rank Fusion** (k = 60). If embeddings are
+     not configured or the provider fails, retrieval falls back to BM25.
+3. **Agent loop.** The model receives the retrieved help and may call tools (up to 3 rounds,
+   then it must answer):
 
-How it works:
+   | Tool | What it returns |
+   | --- | --- |
+   | `search_help(query)` | More help-page chunks from the hybrid retriever |
+   | `get_open_problem()` | Statement, topics and options of the open problem; **never the answer**; refuses while locked |
+   | `get_my_progress()` | The signed-in user's own solved counts, topics and recent activity |
+   | `list_contests(status)` | Active, upcoming or past contests with UTC windows |
 
-- The help corpus lives in `src/main/resources/assistant/kb/*.md`, is split on `##` headings and
-  ranked in memory with a small lexical scorer. No vector database or embedding provider is
-  required.
-- The problem context contains the statement and metadata only. The stored answer key and the
-  written solution are never placed in the prompt.
-- Answers stream over `POST /api/assistant/chat` as SSE events: `meta`, `token`, `blocked`,
-  `error`, `done`.
-- Conversation history is kept in the browser and sent with each request; the API is stateless.
+   Tools only ever see the session user's id, so they cannot read other users' data.
+4. **Stream.** Answers stream as SSE events: `meta`, `tool` (the panel shows "Searching the help
+   pages..."), `token`, `blocked`, `error`, `done`. `<think>` blocks from reasoning models are
+   filtered out. If the model returns no visible answer, the user gets an error instead of an
+   empty reply.
 
 ### Contest lock
 
-| Situation | Site questions | Problem hints | Written solution |
+| Situation | Site questions | Problem hints | Written solution / answer key |
 | --- | --- | --- | --- |
 | No live contest | yes | yes | yes |
 | Problem belongs to a live contest | yes | blocked | `403` |
 | User is taking part in a live contest | yes | blocked anywhere in the app | depends on the problem |
 | Contest finished | yes | yes | yes |
 
-The rule is enforced on the server: `ContestLockService` checks the contest window, and hint
-requests are refused before the model is called. The written solution is served by
-`GET /api/problems/{id}/solution`, which returns `403` while the problem is contest-locked, and
-the public problem payload no longer includes it.
+The lock is enforced on the server, in four places:
+- `ContestLockService` decides whether the user or problem is locked.
+- Hint requests are refused before any model call.
+- `get_open_problem` refuses while locked.
+- The REST endpoints return `403`:
+  - `/problems/{id}/solution` while the problem is in a live contest.
+  - `/contests/{id}/submissions` (solutions and correct answers) until the contest ends.
+  - `/contests/{id}/problems` until the contest starts.
+  - Practice grading for a problem that is in a live contest.
+
+### Retrieval evaluation
+
+`src/test/resources/assistant/eval/help-retrieval.json` holds **32 labelled queries**, worded as
+users would ask them rather than repeating the section headings. Each one is labelled with the
+chunk(s) that answer it. `RetrievalEvalIT` scores each retriever with Recall@5, MRR@5 and Hit@5.
+
+Measured on this repository (k = 5, embeddings from `nomic-embed-text` via Ollama, ChromaDB 1.5):
+
+| Retriever | Recall@5 | MRR@5 | Hit@5 |
+| --- | --- | --- | --- |
+| BM25 | 0.828 | 0.683 | 0.844 |
+| Dense (`nomic-embed-text`) | 0.938 | 0.870 | 0.938 |
+| Hybrid BM25 + dense (RRF) | 0.938 | 0.763 | 0.938 |
+| Hybrid via ChromaDB | 0.938 | 0.763 | 0.938 |
+
+How to read these:
+- Hybrid retrieval raises recall from 0.828 to 0.938 over BM25 alone.
+- On this small, paraphrase-heavy set, dense retrieval alone ranks the right chunk higher
+  (MRR 0.870). Equal-weight RRF lets BM25 promote keyword matches above it.
+- Hybrid is the default because it keeps exact-term matches (problem types, feature names)
+  and survives an embedding outage. Set `ASSISTANT_RETRIEVAL_MODE=dense` to prefer ranking.
+- The ChromaDB row matches the in-memory row, which confirms both stores return the same
+  neighbours.
+
+Reproduce:
+
+```bash
+cd besideCoding_springboot
+# BM25 only, runs in every build (regression floor: Recall@5 >= 0.80, MRR@5 >= 0.62)
+./mvnw test -Dtest=Bm25EvaluationTest
+
+# BM25 vs dense vs hybrid with a real embedding model (+ ChromaDB if EVAL_CHROMA_URL is set)
+EVAL_EMBEDDING_BASE_URL=http://localhost:11434/v1 EVAL_EMBEDDING_MODEL=nomic-embed-text \
+EVAL_QUERY_PREFIX="search_query: " EVAL_DOCUMENT_PREFIX="search_document: " \
+EVAL_CHROMA_URL=http://localhost:8000 \
+./mvnw test -Dtest=RetrievalEvalIT        # writes target/retrieval-eval.md
+```
+
+For a hosted provider, set `EVAL_EMBEDDING_BASE_URL=https://api.openai.com/v1`,
+`EVAL_EMBEDDING_API_KEY` and `EVAL_EMBEDDING_MODEL=text-embedding-3-small`. Different models
+give different numbers.
 
 ### Assistant configuration
 
+All settings are Spring properties; each one can also be set as an environment variable
+(`assistant.retrieval.vector-store` becomes `ASSISTANT_RETRIEVAL_VECTOR_STORE`).
+
 | Property | Default | Meaning |
 | --- | --- | --- |
-| `assistant.enabled` | `true` | Master switch |
-| `assistant.api-key` | empty | Provider key; the panel reports "not configured" while empty |
-| `assistant.base-url` | `https://api.openai.com/v1` | Any OpenAI-compatible base URL |
-| `assistant.model` | `gpt-4o-mini` | Chat model |
-| `assistant.max-tokens` | `700` | Response cap |
-| `assistant.max-history-messages` | `8` | Turns sent back to the model |
-| `assistant.requests-per-hour` | `30` | Per-user limit, in memory |
+| `assistant.api-key` | empty | Provider key. Not needed for a custom base URL such as Ollama |
+| `assistant.base-url` | `https://api.openai.com/v1` | OpenAI-compatible chat endpoint |
+| `assistant.model` | `gpt-4o-mini` | Chat model (must support tool calling for the agent) |
+| `assistant.max-tokens` | `700` | Response cap; raise it (e.g. 4000) for reasoning models like Qwen3 |
+| `assistant.requests-per-hour` | `30` | Per-user limit (in memory, per process) |
+| `assistant.agent.enabled` | `true` | Allow tool calling |
+| `assistant.agent.max-tool-rounds` | `3` | Tool rounds before the model must answer |
+| `assistant.retrieval.mode` | `hybrid` | `hybrid`, `dense` or `lexical` |
+| `assistant.retrieval.vector-store` | `memory` | `memory` or `chroma` |
+| `assistant.retrieval.chroma-url` | `http://localhost:8000` | ChromaDB server |
+| `assistant.retrieval.candidates` / `rrf-k` | `20` / `60` | Candidates per retriever, RRF constant |
+| `assistant.embedding.model` | `text-embedding-3-small` | Embedding model |
+| `assistant.embedding.base-url` / `api-key` | chat values | Separate embeddings endpoint if needed |
+| `assistant.embedding.query-prefix` / `document-prefix` | empty | Task prefixes, e.g. `search_query: ` for nomic |
 
-`GET /api/assistant/status` reports whether the assistant is enabled and configured.
+`GET /api/assistant/status` reports whether the assistant is configured, the active retrieval
+mode (`lexical` until the dense index is built), the vector store and the enabled tools.
+
+**Fully local setup:** `ollama pull qwen3:4b && ollama pull nomic-embed-text`, optionally run
+`chroma run --port 8000`, then use the Ollama values from `.env.example`.
+
+## Security model
+
+- Secrets come from environment variables; `application.properties` contains none.
+- Spring Security authenticates each request from the session. `/api/admin/**` requires an
+  admin, and the user row is re-read per request, so bans and role changes apply immediately.
+- The acting user always comes from the session, never from a request body or query parameter.
+- Passwords are BCrypt-hashed. Plain-text passwords from older versions are re-hashed at the
+  user's next sign-in.
+- Google sign-in verifies the access token's audience (this app's client id) and a verified
+  e-mail before signing anyone in.
+- State-changing requests from origins outside `APP_CORS_ALLOWED_ORIGINS` are rejected. This
+  is the CSRF defence, needed because the cookie is `SameSite=None`.
+- The session id is rotated on login, and signup only accepts name, e-mail and password.
+
+## Getting started
+
+### Prerequisites
+
+JDK 17+, Node.js 18+, PostgreSQL 13+.
+
+### 1. Database
+
+```bash
+createdb besidecoding
+psql besidecoding -f besideCoding_springboot/db/schema.sql
+```
+
+The API runs with `ddl-auto=none`; `db/schema.sql` is idempotent and matches the entities.
+
+### 2. API
+
+```bash
+cd besideCoding_springboot
+export SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5432/besidecoding
+export SPRING_DATASOURCE_USERNAME=... SPRING_DATASOURCE_PASSWORD=...
+# optional: CLOUDINARY_*, GOOGLE_CLIENT_ID, ASSISTANT_* (see .env.example)
+./mvnw spring-boot:run
+```
+
+The API listens on `http://localhost:8080`; `GET /health` returns `{"status":"UP"}`.
+
+All times are stored and returned in UTC: the JVM is pinned to UTC, and the client converts
+times to and from the viewer's zone. For local HTTP development, set
+`SERVER_SERVLET_SESSION_COOKIE_SECURE=false` if your browser drops the cookie.
+
+### 3. Client
+
+```bash
+cd besideCoding_react
+npm install
+echo "VITE_API_BASE_URL=http://localhost:8080" > .env
+npm run dev
+```
+
+The client is served on `http://localhost:5173`. A trailing slash on `VITE_API_BASE_URL` is optional.
 
 ## API overview
 
-All routes are prefixed with `/api` unless noted.
+All routes are prefixed with `/api` unless noted. The acting user is always the session user.
 
 | Area | Routes |
 | --- | --- |
@@ -195,59 +247,54 @@ All routes are prefixed with `/api` unless noted.
 | Submissions | `POST /submit` |
 | Contests | `GET /contests/active`, `/contests/upcoming`, `/contests/past`, `/contests/{id}`, `/contests/{id}/problems`, `/contests/{id}/problem/{index}`, `/contests/{id}/leaderboard`, `/contests/{id}/submissions`, `POST /submit-contest` |
 | Participation | `POST /contest-participant/join`, `POST /contest-participant/end`, `GET /contest-participant/status` |
-| Discussions | `GET /discussions`, `POST /discussions`, `POST /discussions/filter`, `GET /discussions/newest`, `/discussions/most-liked`, `/discussions/type/{type}` |
-| Admin | `GET /admin/dashboard/insights`, `GET /admin/users`, `GET /admin/contest/all`, `POST /admin/contest/create` |
+| Discussions | `GET /discussions`, `POST /discussions`, `POST /discussions/filter` |
+| Admin | `GET /admin/dashboard/insights`, `GET /admin/users`, `PUT /admin/users/{id}/status`, `GET /admin/problems?status=`, `PUT /admin/problems/{id}/status`, `GET /admin/contest/all`, `POST /admin/contest/create`, `PUT /admin/contest/{id}`, `DELETE /admin/contest/delete/{id}` |
 | Assistant | `POST /assistant/chat` (SSE), `GET /assistant/status` |
 | Health | `GET /health` |
 
 ## Development
 
 ```bash
-# API build
-cd besideCoding_springboot && ./mvnw -DskipTests compile
+# API: unit and web-layer tests (no database needed)
+cd besideCoding_springboot && ./mvnw test -Dtest='!BesideCodingApplicationTests'
 
-# API unit tests (no database needed)
-./mvnw -Dtest=KnowledgeBaseTest test
-
-# Client build and lint
+# Client: build and lint
 cd besideCoding_react && npm run build && npm run lint
 ```
 
-The Spring context test (`BesideCodingApplicationTests`) needs a reachable database configured,
-so the full `./mvnw test` only passes with one available.
+| Test | Covers |
+| --- | --- |
+| `SecurityRulesTest` | 401 or 403 on admin routes, bans, foreign-origin rejection |
+| `PasswordServiceTest` | BCrypt and the legacy-password upgrade |
+| `ContestLeaderboardServiceTest` | Scoring and tie-breaks |
+| `AssistantAgentTest` | Tool-calling loop against a scripted OpenAI-compatible stub server |
+| `HybridRetrieverTest` | RRF fusion and fallback to BM25 |
+| `Bm25EvaluationTest` | Recall@5 and MRR@5 regression floor |
+| `ThinkFilterTest`, `RetrievalMetricsTest`, `AnswerKeyTest` | Smaller units |
+| `RetrievalEvalIT`, `ChromaVectorStoreIT` | Real embeddings and ChromaDB; run only when the `EVAL_*` variables are set |
+
+`BesideCodingApplicationTests` boots the full context and needs a reachable database.
 
 ## Deployment
 
-- **API**: `besideCoding_springboot/Dockerfile` builds a jar and runs it on port 8080, which fits
-  Render or any container host. Provide the environment variables above. The Dockerfile still uses
-  the end-of-life `openjdk:17-jdk-slim` base image and should move to `eclipse-temurin:17-jre`.
-- **Client**: build with `npm run build` and host `dist/` on Vercel or similar. Set
-  `VITE_API_BASE_URL` at build time, with the trailing slash.
-- **CORS**: `config/SecurityConfig.java` holds the allowlist and currently includes
-  `https://beside-coding.vercel.app` plus the local dev origins. Add your own origin there.
-- **Cookies**: cross-site sessions need `SameSite=None; Secure`, so the frontend must be served
-  over HTTPS.
-
-## Security notes
-
-- Keep credentials in environment variables. Rotate any key that has ever been committed.
-- This is not hardened for public production use yet: admin authorization, password hashing and
-  request rate limiting still need work.
+- **API**: `besideCoding_springboot/Dockerfile` (Maven build stage, `eclipse-temurin:17-jre`
+  runtime) runs on port 8080. Provide the environment variables from `.env.example`.
+- **Client**: `npm run build` and host `dist/` (e.g. Vercel) with `VITE_API_BASE_URL` set at
+  build time. Add the client's origin to `APP_CORS_ALLOWED_ORIGINS`.
+- **Cookies**: cross-site sessions need `SameSite=None; Secure`, so serve both over HTTPS.
+- **ChromaDB** (optional): run it next to the API and set
+  `ASSISTANT_RETRIEVAL_VECTOR_STORE=chroma`. The help index is upserted at every start.
 
 ## Known limitations
 
-- No schema migrations; the database is managed by hand.
-- `VITE_API_BASE_URL` hygiene as described above; `pages/Problem.jsx` is the file that depends on
-  it most directly.
-- The admin dashboard reports a hardcoded total-submission count.
-- Discussion creation posts a fixed user id.
-- The assistant's hourly limit is per process, so it resets on restart and is not shared across
-  instances.
-- Contests are locked based on their configured window and `visible` flag; drafts are ignored.
+- There is no migration tool; schema changes go into `db/schema.sql` by hand.
+- The assistant's hourly limit is held in memory per process, so it is not shared across instances.
+- The help corpus and evaluation set are small (27 chunks, 32 queries). The metrics are useful
+  for comparing retrievers on this site, not as general benchmarks.
 
 ## Contributing
 
-Create a branch from `master`, keep changes focused, and make sure the API compiles, the client
-builds and the unit tests pass before opening a pull request.
+Create a branch from `master`, keep changes focused, and make sure the API tests pass and the
+client builds and lints before opening a pull request.
 
 No license file is included in this repository.

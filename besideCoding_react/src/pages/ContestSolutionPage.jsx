@@ -3,7 +3,7 @@ import axios from "axios";
 import { useParams, useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
-import { API_BASE_URL } from '../Constants';
+import { API_BASE_URL, answersMatch } from '../Constants';
 
 // --- SVG ICONS (Complete Set) ---
 const ListIcon = () => (<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-5 h-5"><path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" /></svg>);
@@ -49,6 +49,7 @@ const ContestSolutionPage = () => {
     const [userLikeStatus, setUserLikeStatus] = useState(null);
     const [likeCount, setLikeCount] = useState(0);
     const [dislikeCount, setDislikeCount] = useState(0);
+    const [loadError, setLoadError] = useState("");
 
     // Refs
     const leftPanelRef = useRef(null);
@@ -56,11 +57,13 @@ const ContestSolutionPage = () => {
     // Fetch all problem and submission data in one call
     useEffect(() => {
         if (userId && contestId) {
-            axios.get(`${API_BASE_URL}api/contests/${contestId}/submissions`, { params: { userId }, withCredentials: true })
+            axios.get(`${API_BASE_URL}api/contests/${contestId}/submissions`, { withCredentials: true })
             .then((res) => setProblems(res.data))
             .catch((err) => {
                 console.error("Error fetching contest submissions:", err);
-                toast.error("Could not load solutions.");
+                const message = err.response?.data?.message || "Could not load solutions.";
+                setLoadError(message);
+                toast.error(message);
             });
         }
     }, [userId, contestId]);
@@ -70,7 +73,7 @@ const ContestSolutionPage = () => {
     // Fetch like/dislike data for the current problem when it changes
     useEffect(() => {
         if (problem?.id && userId) {
-            axios.get(`${API_BASE_URL}api/problems/${problem.id}/interactions`, { params: { userId }, withCredentials: true })
+            axios.get(`${API_BASE_URL}api/problems/${problem.id}/interactions`, { withCredentials: true })
             .then((response) => {
                 const { userStatus, likes, dislikes } = response.data;
                 setUserLikeStatus(userStatus);
@@ -88,13 +91,13 @@ const ContestSolutionPage = () => {
         const statusToSend = userLikeStatus === clickedInteractionType ? null : clickedInteractionType;
         try {
             const res = await axios.post(`${API_BASE_URL}api/problems/${problem.id}/interact`, {
-                userId, status: statusToSend,
+                status: statusToSend,
             }, { withCredentials: true });
 
             setLikeCount(res.data.likes);
             setDislikeCount(res.data.dislikes);
             setUserLikeStatus(res.data.userStatus);
-        } catch (err) {
+        } catch {
             toast.error("Interaction failed.");
         }
     };
@@ -126,16 +129,13 @@ const ContestSolutionPage = () => {
     };
 
     if (!problem) {
-        return <div className="h-screen bg-[#1e1e1e] text-white flex items-center justify-center">Loading solution...</div>;
+        return <div className="h-screen bg-[#1e1e1e] text-white flex items-center justify-center">{loadError || "Loading solution..."}</div>;
     }
-
-    // --- LOGGING FOR DEBUGGING ---
-    console.log("Current Problem Data:", problem);
 
     // --- DERIVED STATE ---
     const isMCQ = problem.problemType === "MCQ";
     const userAnswerForThisProblem = problem.userAnswer;
-    const isCorrect = userAnswerForThisProblem === problem.correctAnswer;
+    const isCorrect = answersMatch(userAnswerForThisProblem, problem.correctAnswer);
     const wasAttempted = userAnswerForThisProblem !== null && userAnswerForThisProblem !== undefined;
     const submissionStatus = wasAttempted ? (isCorrect ? 'Correct' : 'Incorrect') : 'Not Answered';
     
@@ -155,7 +155,7 @@ const ContestSolutionPage = () => {
                 <div className="flex items-center gap-2 flex-wrap">
                     {problems.map((p, idx) => {
                         const attempted = p.userAnswer !== null && p.userAnswer !== undefined;
-                        const correct = attempted && p.userAnswer === p.correctAnswer;
+                        const correct = attempted && answersMatch(p.userAnswer, p.correctAnswer);
                         const statusClass = attempted
                             ? (correct ? "bg-green-600 border-green-500" : "bg-red-600 border-red-500")
                             : "bg-[#333] border-neutral-600 hover:bg-neutral-600";
@@ -249,8 +249,8 @@ const ContestSolutionPage = () => {
                             <div className="space-y-3">
                                 {!wasAttempted && <p className="text-gray-400 text-sm mb-4">You did not attempt this question. The correct answer is shown below.</p>}
                                 {additionalInfo.options?.map((opt, idx) => {
-                                    const isCorrectAnswer = opt === problem.correctAnswer;
-                                    const isUserAnswer = opt === userAnswerForThisProblem;
+                                    const isCorrectAnswer = answersMatch(opt, problem.correctAnswer);
+                                    const isUserAnswer = answersMatch(opt, userAnswerForThisProblem);
                                     let style = "border-neutral-700 bg-[#1e1e1e] text-gray-300";
                                     if (isCorrectAnswer) style = "border-green-500 bg-green-500/20 text-white";
                                     else if (isUserAnswer) style = "border-red-500 bg-red-500/20 text-white";

@@ -1,30 +1,27 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import axios from 'axios';
-import { API_BASE_URL } from '../Constants';
+import { API_BASE_URL, parseServerDate } from '../Constants';
 
 const Discuss = () => {
   const [discussions, setDiscussions] = useState([]);
   const [activeType, setActiveType] = useState(''); // '', 'Question', etc.
   const [sort, setSort] = useState(''); // '', 'mostLiked', 'newest'
 
-  // Fetch discussions from backend
-  const fetchDiscussions = async () => {
+  // Refetch when the category or sort changes
+  useEffect(() => {
+    const fetchDiscussions = async () => {
     try {
-      const payload = {withCredentials: true};
+      const payload = {};
       if (activeType) payload.type = activeType;
       if (sort) payload.sort = sort;
 
-      const response = await axios.post(API_BASE_URL + 'api/discussions/filter', payload);
-      console.log('Fetched Discussions:', response.data);
+      const response = await axios.post(API_BASE_URL + 'api/discussions/filter', payload, { withCredentials: true });
       setDiscussions(response.data);
     } catch (error) {
       console.error('Error fetching discussions:', error);
     }
-  };
-
-  // Refetch when activeType or sort changes
-  useEffect(() => {
+    };
     fetchDiscussions();
   }, [activeType, sort]);
 
@@ -79,7 +76,7 @@ const Discuss = () => {
           discussions.map((d) => (
             <div key={d.discussionId} className="border border-[#2e2e2e] p-4 rounded-md">
               <div className="text-sm text-gray-400 mb-1">
-                {d.username || 'Anonymous'} • {new Date(d.createdAt).toLocaleString()}
+                {d.username || 'Anonymous'} • {parseServerDate(d.createdAt)?.toLocaleString()}
               </div>
               <div className="text-white text-base font-semibold mb-1">{d.title}</div>
               <div className="text-sm text-gray-300">{d.description}</div>

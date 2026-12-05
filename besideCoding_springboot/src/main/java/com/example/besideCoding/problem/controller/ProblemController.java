@@ -16,7 +16,6 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api/problems")
-//@CrossOrigin(origins = "http://localhost:5173")
 public class ProblemController {
 
     private final ProblemService problemService;
@@ -93,12 +92,8 @@ public class ProblemController {
 
     @PostMapping("/contribute")
     public ResponseEntity<String> contributeProblem(@RequestBody ProblemContributionRequestDTO dto) {
-        try {
-            problemService.contributeProblem(dto);
-            return ResponseEntity.ok("Problem submitted successfully and awaits approval.");
-        } catch (Exception e) {
-            return ResponseEntity.status(500).body("Error submitting problem: " + e.getMessage());
-        }
+        problemService.contributeProblem(dto);
+        return ResponseEntity.ok("Problem submitted successfully and awaits approval.");
     }
 
     @GetMapping("/counts-by-difficulty")

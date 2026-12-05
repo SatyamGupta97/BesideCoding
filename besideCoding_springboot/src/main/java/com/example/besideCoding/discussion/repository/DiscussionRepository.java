@@ -1,66 +1,30 @@
 package com.example.besideCoding.discussion.repository;
 
-import com.example.besideCoding.discussion.model.Discussion;
+import java.util.List;
+
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
-import java.util.List;
+import com.example.besideCoding.discussion.model.Discussion;
 
 public interface DiscussionRepository extends JpaRepository<Discussion, Integer> {
 
+    /**
+     * One query for every filter combination. Aliases are quoted so PostgreSQL keeps their
+     * case and they map onto {@link DiscussionProjection}'s getters.
+     */
     @Query(value = """
-        SELECT d.id AS discussion_id, d.user_id, d.title, d.description, d.likes, d.dislikes, d.views,
-               d.type, d.created_at, u.name AS username
+        SELECT d.id AS "discussionId", d.user_id AS "userId", d.title AS "title",
+               d.description AS "description", d.likes AS "likes", d.dislikes AS "dislikes",
+               d.views AS "views", d.type AS "type", d.created_at AS "createdAt",
+               u.name AS "username"
         FROM discussion d
-        JOIN user u ON d.user_id = u.id
-    """, nativeQuery = true)
-    List<DiscussionProjection> fetchAllWithUser();
-
-    @Query(value = """
-        SELECT d.id AS discussion_id, d.user_id, d.title, d.description, d.likes, d.dislikes, d.views,
-               d.type, d.created_at, u.name AS username
-        FROM discussion d
-        JOIN user u ON d.user_id = u.id
-        WHERE d.type = ?1
-    """, nativeQuery = true)
-    List<DiscussionProjection> fetchByType(String type);
-
-    @Query(value = """
-        SELECT d.id AS discussion_id, d.user_id, d.title, d.description, d.likes, d.dislikes, d.views,
-               d.type, d.created_at, u.name AS username
-        FROM discussion d
-        JOIN user u ON d.user_id = u.id
-        ORDER BY d.created_at DESC
-    """, nativeQuery = true)
-    List<DiscussionProjection> fetchByNewest();
-
-    @Query(value = """
-        SELECT d.id AS discussion_id, d.user_id, d.title, d.description, d.likes, d.dislikes, d.views,
-               d.type, d.created_at, u.name AS username
-        FROM discussion d
-        JOIN user u ON d.user_id = u.id
-        ORDER BY d.likes DESC
-    """, nativeQuery = true)
-    List<DiscussionProjection> fetchByMostLiked();
-
-    @Query(value = """
-        SELECT d.id AS discussion_id, d.user_id, d.title, d.description, d.likes, d.dislikes, d.views,
-               d.type, d.created_at, u.name AS username
-        FROM discussion d
-        JOIN user u ON d.user_id = u.id
-        WHERE d.type = ?1
-        ORDER BY d.created_at DESC
-    """, nativeQuery = true)
-    List<DiscussionProjection> fetchByTypeOrderByNewest(String type);
-
-    @Query(value = """
-        SELECT d.id AS discussion_id, d.user_id, d.title, d.description, d.likes, d.dislikes, d.views,
-               d.type, d.created_at, u.name AS username
-        FROM discussion d
-        JOIN user u ON d.user_id = u.id
-        WHERE d.type = ?1
-        ORDER BY d.likes DESC
-    """, nativeQuery = true)
-    List<DiscussionProjection> fetchByTypeOrderByLikes(String type);
-
+        LEFT JOIN users u ON d.user_id = u.id
+        WHERE (CAST(:type AS VARCHAR) IS NULL OR d.type = CAST(:type AS VARCHAR))
+        ORDER BY
+            CASE WHEN :sort = 'mostLiked' THEN d.likes END DESC,
+            d.created_at DESC
+        """, nativeQuery = true)
+    List<DiscussionProjection> search(@Param("type") String type, @Param("sort") String sort);
 }

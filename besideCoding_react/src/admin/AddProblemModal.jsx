@@ -10,7 +10,7 @@ const AddProblemModal = ({ close, onSelect }) => {
 
   const fetchProblems = async () => {
     try {
-      const res = await fetch(API_BASE_URL + 'api/problems');
+      const res = await fetch(API_BASE_URL + 'api/problems', { credentials: 'include' });
       const data = await res.json();
       setProblems(data);
     } catch (err) {
@@ -32,7 +32,7 @@ const AddProblemModal = ({ close, onSelect }) => {
               onClick={() => onSelect(problem)}
             >
               <h3 className="font-semibold">{problem.title}</h3>
-              <p className="text-sm text-gray-400">{problem.description.slice(0, 100)}...</p>
+              <p className="text-sm text-gray-400">{(problem.description || '').slice(0, 100)}...</p>
             </li>
           ))}
         </ul>

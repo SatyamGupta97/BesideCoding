@@ -1,18 +1,20 @@
 package com.example.besideCoding.dashboard.service;
 
+import java.time.LocalDateTime;
+import java.util.Map;
+
+import org.springframework.stereotype.Service;
+
 import com.example.besideCoding.contest.model.Contest;
 import com.example.besideCoding.contest.repository.ContestRepository;
+import com.example.besideCoding.contestsubmission.repository.ContestSubmissionRepository;
 import com.example.besideCoding.dashboard.dto.DashboardStatsDTO;
 import com.example.besideCoding.problem.repository.ProblemRepository;
 import com.example.besideCoding.problem.service.ProblemService;
 import com.example.besideCoding.signup.repository.UserRepository;
-import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
+import com.example.besideCoding.submission.repository.SubmissionRepository;
 
-import java.time.Instant;
-import java.time.ZoneOffset;
-import java.util.List;
-import java.util.Map;
+import lombok.RequiredArgsConstructor;
 
 @Service
 @RequiredArgsConstructor
@@ -21,53 +23,39 @@ public class DashboardService {
     private final UserRepository userRepository;
     private final ProblemRepository problemRepository;
     private final ContestRepository contestRepository;
+    private final SubmissionRepository submissionRepository;
+    private final ContestSubmissionRepository contestSubmissionRepository;
     private final ProblemService problemService;
 
-
-
     public DashboardStatsDTO getDashboardStats() {
-        long totalUsers = userRepository.count();
-        long totalProblems = problemRepository.count();
-        long totalContests = contestRepository.count();
-        long totalSubmissions = 321;
-
         Map<String, Long> problemCounts = problemService.getProblemCountsByDifficulty();
-        DashboardStatsDTO.ContestCounts contestCounts = calculateContestCounts();
 
         return DashboardStatsDTO.builder()
-                .totalUsers(totalUsers)
-                .totalProblems(totalProblems)
-                .totalContests(totalContests)
-                .totalSubmissions(totalSubmissions)
+                .totalUsers(userRepository.count())
+                .totalProblems(problemRepository.count())
+                .totalContests(contestRepository.count())
+                .totalSubmissions(submissionRepository.count() + contestSubmissionRepository.count())
                 .problemCountsByDifficulty(problemCounts)
-                .contestCounts(contestCounts)
+                .contestCounts(calculateContestCounts())
                 .build();
     }
 
+    /** Uses the same clock and zone as the contest endpoints (server time, UTC). */
     private DashboardStatsDTO.ContestCounts calculateContestCounts() {
-        List<Contest> allContests = contestRepository.findAll();
-        Instant now = Instant.now();
+        LocalDateTime now = LocalDateTime.now();
         long upcoming = 0;
         long active = 0;
         long past = 0;
 
-        for (Contest contest : allContests) {
-            Instant startTime = contest.getStartTime().toInstant(ZoneOffset.UTC);
-            Instant endTime = contest.getEndTime().toInstant(ZoneOffset.UTC);
-
-            if (now.isBefore(startTime)) {
+        for (Contest contest : contestRepository.findAll()) {
+            if (now.isBefore(contest.getStartTime())) {
                 upcoming++;
-            } else if (now.isAfter(endTime)) {
+            } else if (now.isAfter(contest.getEndTime())) {
                 past++;
             } else {
                 active++;
             }
         }
-
-        return DashboardStatsDTO.ContestCounts.builder()
-                .upcoming(upcoming)
-                .active(active)
-                .past(past)
-                .build();
+        return DashboardStatsDTO.ContestCounts.builder().upcoming(upcoming).active(active).past(past).build();
     }
 }
