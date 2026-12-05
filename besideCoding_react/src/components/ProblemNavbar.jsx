@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { API_BASE_URL } from '../Constants';
+import logo from '../assets/besideCoding-Logo.png';
 import ProfileDropdown from './ProfileDropdown';
 
 const ProblemNavbar = () => {
@@ -26,7 +26,7 @@ const ProblemNavbar = () => {
         {/* Logo */}
         <div className="flex items-center font-bold text-2xl">
           <img
-            src="/src/assets/besideCoding-Logo.png"
+            src={logo}
             alt="besideCoding Logo"
             className="h-8 w-8 mr-2 rounded-md"
           />
@@ -60,7 +60,7 @@ const ProblemNavbar = () => {
         {/* Fire streak */}
         <div className={`flex items-center ${accentColor}`}>
           <span className="text-xl mr-1">🔥</span>
-          <span>472</span>
+          <span>0</span>
         </div>
 
         {/* Profile */}

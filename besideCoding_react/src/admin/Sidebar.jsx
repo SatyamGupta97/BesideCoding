@@ -1,6 +1,5 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { API_BASE_URL } from '../Constants';
 
 const Sidebar = () => {
   return (
@@ -10,7 +9,7 @@ const Sidebar = () => {
         <Link to="/admin/dashboard">Dashboard</Link>
         <Link to="/admin/users">Users</Link>
         <Link to="/admin/problems">Problems</Link>
-        <Link to="/admin/reports">Reports</Link>
+        <Link to="/admin/reports">Review Queue</Link>
         <Link to="/admin/contest">Contest</Link>
         <Link to="/profile">My Profile</Link>
       </nav>

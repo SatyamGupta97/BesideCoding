@@ -3,6 +3,7 @@ import axios from 'axios';
 import { Link } from 'react-router-dom';
 import ProfileDropdown from './ProfileDropdown';
 import { API_BASE_URL } from '../Constants';
+import logo from '../assets/besideCoding-Logo.png';
 
 const Navbar = () => {
   const [interviewOpen, setInterviewOpen] = useState(false);
@@ -54,7 +55,7 @@ const Navbar = () => {
       <div className="flex items-center h-full">
         <Link to="/problems" className={`flex items-center text-2xl font-bold ${accentColor} mr-8 hover:opacity-90`}>
           <img
-            src="src/assets/besideCoding-Logo.png"
+            src={logo}
             alt="besideCoding Logo"
             className="h-8 w-8 mr-2 rounded-md"
           />

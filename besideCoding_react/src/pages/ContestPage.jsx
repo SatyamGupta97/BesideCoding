@@ -3,7 +3,7 @@ import axios from 'axios';
 import Countdown from 'react-countdown';
 import { useNavigate } from 'react-router-dom';
 import { Award, Clock, Timer, Users, Zap } from 'lucide-react';
-import { API_BASE_URL } from '../Constants';
+import { API_BASE_URL, parseServerDate } from '../Constants';
 
 // ... CountdownRenderer and other helper components/hooks remain the same ...
 const CountdownRenderer = ({ days, hours, minutes, seconds, completed, label, isParentLive }) => {
@@ -75,7 +75,7 @@ const ContestPage = () => {
 
   const formatDateTime = (isoString, part) => {
     if (!isoString) return '';
-    const date = new Date(isoString);
+    const date = parseServerDate(isoString);
     if (part === 'date') return date.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
     if (part === 'time') return date.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZoneName: 'short' });
     return '';
@@ -83,7 +83,7 @@ const ContestPage = () => {
 
   const calculateDuration = (start, end) => {
     if (!start || !end) return null;
-    const diffInMs = new Date(end) - new Date(start);
+    const diffInMs = parseServerDate(end) - parseServerDate(start);
     if (diffInMs < 0) return null;
     return Math.round(diffInMs / 60000);
   };
@@ -108,8 +108,8 @@ const ContestPage = () => {
           <div className="space-y-6">
             {activeAndUpcomingContests.map((contest) => {
               const now = new Date();
-              const startTime = new Date(contest.startTime);
-              const endTime = contest.endTime ? new Date(contest.endTime) : null;
+              const startTime = parseServerDate(contest.startTime);
+              const endTime = contest.endTime ? parseServerDate(contest.endTime) : null;
               const isLive = now >= startTime && endTime && now < endTime;
               const cardStyle = isLive 
                 ? "bg-[#2a271c] border-yellow-600/50" : "bg-[#241c2e] border-purple-700/50";

@@ -1,12 +1,14 @@
 // src/layouts/UserLayout.jsx
-import React, { useState, useEffect, use } from "react";
+import React, { useEffect } from "react";
 import { Outlet, useLocation, useNavigate, useMatch } from "react-router-dom";
 import Navbar from "../components/Navbar";
 import ProblemNavbar from "../components/ProblemNavbar";
 import AssistantPanel from "../components/AssistantPanel";
 import Swal from "sweetalert2";
-import axios from "axios";
 import useSessionUser from "../components/useSessionUser"; // Import the new hook
+
+// Pages that render without a signed-in user (and without the navbar).
+const PUBLIC_ROUTES = ["/", "/signin", "/signup"];
 
 const UserLayout = () => {
   const location = useLocation();
@@ -16,17 +18,15 @@ const UserLayout = () => {
   const routeProblemId = problemMatch ? Number(problemMatch.params.id) : NaN;
   const assistantProblemId = Number.isFinite(routeProblemId) ? routeProblemId : null;
 
-  const hideNavbarRoutes = ["/", "/signin", "/signup"];
-  const shouldHideNavbar = hideNavbarRoutes.includes(pathname);
+  const shouldHideNavbar = PUBLIC_ROUTES.includes(pathname);
   const isProblemDetailPage = /^\/problem\/[^/]+$/.test(pathname);
 
   
 
   const { user, loading } = useSessionUser(); // use the new hook
-  const userId = user?.userId;
 
   useEffect(() => {
-    if (!loading && !user && !hideNavbarRoutes.includes(pathname)) {
+    if (!loading && !user && !PUBLIC_ROUTES.includes(pathname)) {
       Swal.fire({
         title: "Please Log In",
         text: "You must be logged in to access this page.",
