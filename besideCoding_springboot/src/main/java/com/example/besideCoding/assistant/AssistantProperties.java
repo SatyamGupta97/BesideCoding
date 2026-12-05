@@ -27,6 +27,8 @@ public class AssistantProperties {
     private int topKChunks = 4;
     private int maxProblemDescriptionChars = 4000;
     private int maxKbChunkChars = 1400;
+    /** How long one answer may stream before the user gets a "took too long" error. */
+    private int streamTimeoutSeconds = 180;
 
     private Agent agent = new Agent();
     private Retrieval retrieval = new Retrieval();

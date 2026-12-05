@@ -28,7 +28,8 @@ public class PostDiscussionTool implements AgentTool {
     @Override
     public ToolSpec spec() {
         return new ToolSpec("post_discussion",
-                "Draft a post for the Discussions forum on the user's behalf. Use only when the user asks to post. "
+                "Draft a Discussions post on the user's behalf. Call this whenever the user asks you to post, create, "
+                        + "write or share something in Discussions; write the title and body yourself if they did not give them. "
                         + "It is NOT published until the user approves it in the chat.",
                 Map.of("type", "object",
                         "properties", Map.of(
