@@ -23,7 +23,8 @@ const UserLayout = () => {
 
   
 
-  const { user, loading } = useSessionUser(); // use the new hook
+  // Re-checked on every navigation: this layout stays mounted from /signin to /profile.
+  const { user, loading } = useSessionUser(pathname);
 
   useEffect(() => {
     if (!loading && !user && !PUBLIC_ROUTES.includes(pathname)) {
@@ -58,7 +59,8 @@ const UserLayout = () => {
     }
   }, [loading, user, pathname, navigate]);
 
-  if (loading) {
+  // Only block the screen on the first check; signed-in users keep their page while it re-validates.
+  if (loading && !user) {
     return (
       <div className="text-white p-4 bg-[#1e1e1e] min-h-screen flex items-center justify-center">
         Loading session...
