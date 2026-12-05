@@ -1,56 +1,115 @@
 package com.example.besideCoding.contest.service;
 
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
 import com.example.besideCoding.contest.dto.ContestLeaderboardDTO;
 import com.example.besideCoding.contest.model.Contest;
 import com.example.besideCoding.contest.repository.ContestRepository;
+import com.example.besideCoding.contestsubmission.model.ContestSubmission;
 import com.example.besideCoding.contestsubmission.repository.ContestSubmissionRepository;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Service;
+import com.example.besideCoding.signup.repository.UserRepository;
 
-import java.sql.Time;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
+import lombok.RequiredArgsConstructor;
 
+/**
+ * Ranks contest participants: +4 per correct answer, -1 per wrong one; ties are broken by the
+ * earlier last submission. Computed in Java so it does not depend on database-specific SQL.
+ */
 @Service
+@RequiredArgsConstructor
 public class ContestLeaderboardService {
 
-    @Autowired
-    private ContestSubmissionRepository submissionRepository;
+    static final int POINTS_CORRECT = 4;
+    static final int POINTS_WRONG = -1;
 
-    @Autowired
-    private ContestRepository contestRepository;
+    private final ContestSubmissionRepository submissionRepository;
+    private final ContestRepository contestRepository;
+    private final UserRepository userRepository;
 
+    @Transactional(readOnly = true)
     public List<ContestLeaderboardDTO> getLeaderboard(Integer contestId) {
-        // Step 1: Get total problems for this contest using the CORRECT method name
-        Optional<Contest> contestOpt = contestRepository.findById(contestId);
+        Contest contest = contestRepository.findById(contestId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Contest not found."));
+        int totalProblems = contest.getContestProblems() == null ? 0 : contest.getContestProblems().size();
 
-        // vvv --- THE ONLY CHANGE IS ON THIS LINE --- vvv
-        int totalProblemsInContest = contestOpt.map(c -> c.getContestProblems().size()).orElse(0);
-        // ^^^ --- THE ONLY CHANGE IS ON THIS LINE --- ^^^
+        List<ContestSubmission> submissions = submissionRepository.findByContestId(contestId);
+        Map<Integer, String> names = new HashMap<>();
+        userRepository.findAllById(submissions.stream().map(ContestSubmission::getUserId).distinct().toList())
+                .forEach(user -> names.put(user.getId(), user.getName()));
 
-        // Step 2: Get leaderboard data using the submission repository
-        List<Object[]> rows = submissionRepository.getLeaderboardByContestId(contestId);
-        List<ContestLeaderboardDTO> result = new ArrayList<>();
+        return rank(submissions, names, contest.getStartTime(), totalProblems);
+    }
 
-        // Step 3: Map the raw SQL result to our DTO
-        int rank = 1;
-        for (Object[] row : rows) {
-            String name = (String) row[0];
-            int correct = ((Number) row[1]).intValue();
-            int score = ((Number) row[3]).intValue();
-            String finishTime = formatTime(row[4]);
+    static List<ContestLeaderboardDTO> rank(
+            List<ContestSubmission> submissions,
+            Map<Integer, String> names,
+            LocalDateTime contestStart,
+            int totalProblems) {
 
-            // Use the total problems from Step 1 for the 'total' field
-            result.add(new ContestLeaderboardDTO(rank++, name, correct, totalProblemsInContest, score, finishTime));
+        Map<Integer, Entry> byUser = new LinkedHashMap<>();
+        for (ContestSubmission submission : submissions) {
+            Entry entry = byUser.computeIfAbsent(submission.getUserId(), Entry::new);
+            if (submission.isCorrect()) {
+                entry.correct++;
+                entry.score += POINTS_CORRECT;
+            } else {
+                entry.score += POINTS_WRONG;
+            }
+            LocalDateTime at = submission.getSubmittedAt() == null ? null : submission.getSubmittedAt().toLocalDateTime();
+            if (at != null && (entry.lastSubmission == null || at.isAfter(entry.lastSubmission))) {
+                entry.lastSubmission = at;
+            }
         }
 
+        List<Entry> entries = new ArrayList<>(byUser.values());
+        entries.sort(Comparator.comparingInt((Entry e) -> -e.score)
+                .thenComparingLong(e -> elapsedSeconds(contestStart, e.lastSubmission)));
+
+        List<ContestLeaderboardDTO> result = new ArrayList<>();
+        int rank = 1;
+        for (Entry entry : entries) {
+            String name = names.getOrDefault(entry.userId, "User " + entry.userId);
+            result.add(new ContestLeaderboardDTO(rank++, name, entry.correct, totalProblems, entry.score,
+                    format(elapsedSeconds(contestStart, entry.lastSubmission))));
+        }
         return result;
     }
 
-    private String formatTime(Object timeObj) {
-        if (timeObj == null) return "00:00:00";
-        if (timeObj instanceof Time) return ((Time) timeObj).toLocalTime().toString();
-        return timeObj.toString();
+    private static long elapsedSeconds(LocalDateTime start, LocalDateTime last) {
+        if (start == null || last == null) {
+            return Long.MAX_VALUE;
+        }
+        return Math.max(0, Duration.between(start, last).getSeconds());
     }
+
+    private static String format(long seconds) {
+        if (seconds == Long.MAX_VALUE) {
+            return "--:--:--";
+        }
+        return String.format("%02d:%02d:%02d", seconds / 3600, (seconds % 3600) / 60, seconds % 60);
+    }
+
+    private static final class Entry {
+        final int userId;
+        int correct;
+        int score;
+        LocalDateTime lastSubmission;
+
+        Entry(int userId) {
+            this.userId = userId;
+        }
+    }
+
 }

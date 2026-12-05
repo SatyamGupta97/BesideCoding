@@ -11,6 +11,6 @@ public interface DiscussionProjection {
     Integer getDislikes();
     Integer getViews();
     String getType();
-    java.sql.Timestamp getCreatedAt();
-    String getUsername(); // matches alias `AS username`
+    LocalDateTime getCreatedAt();
+    String getUsername();
 }

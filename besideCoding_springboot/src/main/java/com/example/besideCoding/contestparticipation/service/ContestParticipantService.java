@@ -21,6 +21,10 @@ public class ContestParticipantService {
                 .orElse(false);
     }
 
+    public boolean hasUserJoined(Users user, Contest contest) {
+        return repository.findByUserAndContest(user, contest).isPresent();
+    }
+
     public void markUserJoined(Users user, Contest contest) {
         Optional<ContestParticipant> existing = repository.findByUserAndContest(user, contest);
         if (existing.isEmpty()) {

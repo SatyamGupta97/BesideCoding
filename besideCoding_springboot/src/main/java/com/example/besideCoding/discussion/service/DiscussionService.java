@@ -1,71 +1,49 @@
 package com.example.besideCoding.discussion.service;
 
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Set;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
+import org.springframework.web.server.ResponseStatusException;
+
 import com.example.besideCoding.discussion.dto.DiscussionRequestDTO;
-import com.example.besideCoding.discussion.dto.DiscussionResponseDTO;
 import com.example.besideCoding.discussion.model.Discussion;
 import com.example.besideCoding.discussion.repository.DiscussionProjection;
 import com.example.besideCoding.discussion.repository.DiscussionRepository;
+
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-
-import java.time.LocalDateTime;
-import java.util.List;
-
 
 @Service
 @RequiredArgsConstructor
 public class DiscussionService {
 
+    public static final Set<String> TYPES = Set.of("Question", "Article", "Contest", "Interview");
+
     private final DiscussionRepository discussionRepository;
 
-    public void createDiscussion(DiscussionRequestDTO dto) {
+    public void createDiscussion(int userId, DiscussionRequestDTO dto) {
+        if (!StringUtils.hasText(dto.getTitle()) || !StringUtils.hasText(dto.getDescription())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Title and content are required.");
+        }
+        if (!TYPES.contains(dto.getType())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Category must be Question, Article, Contest or Interview.");
+        }
         Discussion d = new Discussion();
-        d.setUserId(dto.getUserId());
-        d.setTitle(dto.getTitle());
+        d.setUserId(userId);
+        d.setTitle(dto.getTitle().trim());
         d.setDescription(dto.getDescription());
         d.setType(dto.getType());
         d.setCreatedAt(LocalDateTime.now());
         discussionRepository.save(d);
     }
 
-    public List<DiscussionProjection> getAll() {
-        return discussionRepository.fetchAllWithUser();
-    }
-
-    public List<DiscussionProjection> getByType(String type) {
-        return discussionRepository.fetchByType(type);
-    }
-
-    public List<DiscussionProjection> getByNewest() {
-        return discussionRepository.fetchByNewest();
-    }
-
-    public List<DiscussionProjection> getByMostLiked() {
-        return discussionRepository.fetchByMostLiked();
-    }
-
+    /** {@code sort} is {@code newest} (default) or {@code mostLiked}; a blank type means all. */
     public List<DiscussionProjection> getFilteredDiscussions(String type, String sort) {
-        if (type != null && sort != null) {
-            if (sort.equals("newest")) {
-                return discussionRepository.fetchByTypeOrderByNewest(type);
-            } else if (sort.equals("mostLiked")) {
-                return discussionRepository.fetchByTypeOrderByLikes(type);
-            }
-        }
-
-        if (type != null) {
-            return discussionRepository.fetchByType(type);
-        }
-
-        if (sort != null) {
-            if (sort.equals("newest")) {
-                return discussionRepository.fetchByNewest();
-            } else if (sort.equals("mostLiked")) {
-                return discussionRepository.fetchByMostLiked();
-            }
-        }
-
-        return discussionRepository.fetchAllWithUser(); // default
+        String effectiveType = StringUtils.hasText(type) ? type : null;
+        String effectiveSort = "mostLiked".equals(sort) ? "mostLiked" : "newest";
+        return discussionRepository.search(effectiveType, effectiveSort);
     }
-
 }
