@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.regex.Pattern;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -24,6 +25,9 @@ public class UserService {
 
     private static final int MIN_PASSWORD_LENGTH = 6;
 
+    /** Usernames are used to sign in, so they must be unambiguous: no spaces and no "@". */
+    private static final Pattern USERNAME = Pattern.compile("^[A-Za-z0-9._-]{3,30}$");
+
     private final UserRepository userRepository;
     private final Cloudinary cloudinary;
     private final PasswordService passwordService;
@@ -43,8 +47,9 @@ public class UserService {
         if (email == null || !email.contains("@")) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Please enter a valid e-mail address.");
         }
-        if (name.isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Please enter a username.");
+        if (!USERNAME.matcher(name).matches()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Username must be 3-30 characters: letters, digits, '.', '_' or '-'.");
         }
         if (password == null || password.length() < MIN_PASSWORD_LENGTH) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
@@ -52,6 +57,9 @@ public class UserService {
         }
         if (userRepository.existsByEmailIgnoreCase(email)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Email already exists");
+        }
+        if (userRepository.existsByNameIgnoreCase(name)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "That username is taken. Please choose another.");
         }
 
         Users user = new Users();
@@ -64,12 +72,12 @@ public class UserService {
     }
 
     /**
-     * Verifies e-mail and password. A password stored in plain text by an older version is
-     * accepted once and immediately re-saved as a BCrypt hash.
+     * Verifies a username or e-mail with its password. A password stored in plain text by an
+     * older version is accepted once and immediately re-saved as a BCrypt hash.
      */
     @Transactional
-    public Optional<Users> signIn(String email, String password) {
-        Optional<Users> found = userRepository.findFirstByEmailIgnoreCase(normalizeEmail(email));
+    public Optional<Users> signIn(String identifier, String password) {
+        Optional<Users> found = findByLogin(identifier);
         if (found.isEmpty() || !passwordService.matches(password, found.get().getPassword())) {
             return Optional.empty();
         }
@@ -79,6 +87,22 @@ public class UserService {
             userRepository.save(user);
         }
         return Optional.of(user);
+    }
+
+    /**
+     * Anything containing "@" is an e-mail; otherwise it is a username. A username shared by
+     * several older accounts is ambiguous and never matches, so it cannot log into the wrong one.
+     */
+    private Optional<Users> findByLogin(String identifier) {
+        String login = identifier == null ? "" : identifier.trim();
+        if (login.isEmpty()) {
+            return Optional.empty();
+        }
+        if (login.contains("@")) {
+            return userRepository.findFirstByEmailIgnoreCase(login);
+        }
+        List<Users> matches = userRepository.findByNameIgnoreCase(login);
+        return matches.size() == 1 ? Optional.of(matches.get(0)) : Optional.empty();
     }
 
     @Transactional
