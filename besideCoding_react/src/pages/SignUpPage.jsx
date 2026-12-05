@@ -97,7 +97,7 @@ const SignUpPage = () => {
           <form className="space-y-6" onSubmit={handleSubmit}> 
             {/* Form inputs are unchanged */}
             <div>
-              <input id="username" name="username" type="text" autoComplete="username" required className="appearance-none block w-full px-3 py-3 border border-gray-300 rounded-md placeholder-gray-400 focus:outline-none focus:ring-orange-500 focus:border-orange-500 sm:text-sm" placeholder="Username" onChange={handleChange}/>
+              <input id="username" name="username" type="text" autoComplete="username" required className="appearance-none block w-full px-3 py-3 border border-gray-300 rounded-md placeholder-gray-400 focus:outline-none focus:ring-orange-500 focus:border-orange-500 sm:text-sm" placeholder="Username (letters, digits, . _ -)" pattern="[A-Za-z0-9._\-]{3,30}" title="3-30 characters: letters, digits, '.', '_' or '-'" onChange={handleChange}/>
             </div>
             <div>
               <input id="password" name="password" type="password" autoComplete="new-password" required className="appearance-none block w-full px-3 py-3 border border-gray-300 rounded-md placeholder-gray-400 focus:outline-none focus:ring-orange-500 focus:border-orange-500 sm:text-sm" placeholder="Password" onChange={handleChange}/>
