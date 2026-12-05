@@ -5,6 +5,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.Executor;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -43,6 +47,11 @@ public class AssistantService {
 
     private static final int MAX_MESSAGE_CHARS = 4000;
     private static final ObjectMapper JSON = new ObjectMapper();
+    private static final ScheduledExecutorService DEADLINES = Executors.newSingleThreadScheduledExecutor(runnable -> {
+        Thread thread = new Thread(runnable, "assistant-deadline");
+        thread.setDaemon(true);
+        return thread;
+    });
 
     private final AssistantProperties properties;
     private final HybridRetriever retriever;
@@ -74,7 +83,21 @@ public class AssistantService {
 
     /** Returns immediately; the answer streams on the assistant executor. */
     public void stream(AssistantChatRequest request, int userId, SseEmitter emitter) {
-        executor.execute(() -> run(request, userId, emitter));
+        // Our own deadline fires before the emitter's (see AssistantController), because Spring drops
+        // anything sent from the emitter's timeout callback: the user would get no answer and no error.
+        ScheduledFuture<?> deadline = DEADLINES.schedule(() -> {
+            log.warn("Assistant answer for user {} exceeded {}s", userId, properties.getStreamTimeoutSeconds());
+            sendQuietly(emitter, "error", Map.of("message",
+                    "The assistant took too long to answer. Please try again or ask a shorter question."));
+            complete(emitter);
+        }, properties.getStreamTimeoutSeconds(), TimeUnit.SECONDS);
+        executor.execute(() -> {
+            try {
+                run(request, userId, emitter);
+            } finally {
+                deadline.cancel(false);
+            }
+        });
     }
 
     private void run(AssistantChatRequest request, int userId, SseEmitter emitter) {
