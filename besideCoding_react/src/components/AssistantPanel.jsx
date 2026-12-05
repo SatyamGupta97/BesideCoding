@@ -1,5 +1,29 @@
 import React, { useEffect, useRef, useState } from "react";
+import ReactMarkdown from "react-markdown";
 import { API_BASE_URL } from "../Constants";
+
+// Dark-theme styling for the assistant's Markdown. Raw HTML from the model is never rendered.
+const MARKDOWN_COMPONENTS = {
+  p: (props) => <p className="mb-2 last:mb-0" {...props} />,
+  ol: (props) => <ol className="mb-2 ml-5 list-decimal space-y-1 last:mb-0" {...props} />,
+  ul: (props) => <ul className="mb-2 ml-5 list-disc space-y-1 last:mb-0" {...props} />,
+  li: (props) => <li className="pl-1" {...props} />,
+  strong: (props) => <strong className="font-semibold text-white" {...props} />,
+  em: (props) => <em className="italic text-neutral-200" {...props} />,
+  a: (props) => <a className="text-[#4cc764] underline" target="_blank" rel="noreferrer" {...props} />,
+  h1: (props) => <p className="mb-1 font-semibold text-white" {...props} />,
+  h2: (props) => <p className="mb-1 font-semibold text-white" {...props} />,
+  h3: (props) => <p className="mb-1 font-semibold text-white" {...props} />,
+  code: ({ className, children, ...props }) =>
+    className ? (
+      <code className={`${className} block`} {...props}>{children}</code>
+    ) : (
+      <code className="rounded bg-neutral-800 px-1 py-0.5 font-mono text-[12px] text-amber-200" {...props}>{children}</code>
+    ),
+  pre: (props) => <pre className="mb-2 overflow-x-auto rounded bg-neutral-900 p-2 font-mono text-[12px] last:mb-0" {...props} />,
+};
+
+const Markdown = ({ text }) => <ReactMarkdown components={MARKDOWN_COMPONENTS}>{text}</ReactMarkdown>;
 
 const SITE_SUGGESTIONS = [
   "How do I edit my profile?",
@@ -100,7 +124,10 @@ function parseEvent(rawBlock) {
     if (line.startsWith("event:")) {
       event = line.slice(6).trim();
     } else if (line.startsWith("data:")) {
-      dataLines.push(line.slice(5).trimStart());
+      // Per the SSE spec only ONE optional space after "data:" is dropped; trimming more
+      // would delete the spaces between streamed words.
+      const value = line.slice(5);
+      dataLines.push(value.startsWith(" ") ? value.slice(1) : value);
     }
   }
   return { event, data: dataLines.join("\n") };
@@ -365,19 +392,19 @@ const AssistantPanel = ({ problemId = null }) => {
         ) : (
           <div
             key={`${message.role}-${index}`}
-            className={`whitespace-pre-wrap rounded-lg px-3 py-2 text-[13px] leading-relaxed ${
+            className={`rounded-lg px-3 py-2 text-[13px] leading-relaxed ${
               message.role === "user"
-                ? "ml-8 bg-[#34ad48]/20 border border-[#34ad48]/40"
-                : "mr-4 bg-[#252526] border border-neutral-700"
+                ? "ml-8 whitespace-pre-wrap bg-[#34ad48]/20 border border-[#34ad48]/40"
+                : "mr-4 bg-[#252526] border border-neutral-700 text-neutral-200"
             }`}
           >
-            {message.content}
+            {message.role === "user" ? message.content : <Markdown text={message.content} />}
           </div>
         ))}
 
         {streamText && (
-          <div className="mr-4 whitespace-pre-wrap rounded-lg border border-neutral-700 bg-[#252526] px-3 py-2 text-[13px] leading-relaxed">
-            {streamText}
+          <div className="mr-4 rounded-lg border border-neutral-700 bg-[#252526] px-3 py-2 text-[13px] leading-relaxed text-neutral-200">
+            <Markdown text={streamText} />
             <span className="ml-0.5 inline-block h-3 w-1 animate-pulse bg-neutral-400 align-text-bottom" />
           </div>
         )}
