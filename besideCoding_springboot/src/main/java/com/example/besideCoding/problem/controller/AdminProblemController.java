@@ -32,6 +32,12 @@ public class AdminProblemController {
         return problemService.getProblemsByStatus(parse(status)).stream().map(AdminProblemDTO::from).toList();
     }
 
+    /** Problems users reported as wrong or unclear, most reported first. */
+    @GetMapping("/reported")
+    public List<AdminProblemDTO> reported() {
+        return problemService.getReportedProblems().stream().map(AdminProblemDTO::from).toList();
+    }
+
     @PutMapping("/{id}/status")
     public AdminProblemDTO setStatus(@PathVariable int id, @RequestBody Map<String, String> body) {
         return AdminProblemDTO.from(problemService.setStatus(id, parse(body.get("status"))));

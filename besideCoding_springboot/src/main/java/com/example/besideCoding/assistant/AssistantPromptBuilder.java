@@ -41,7 +41,10 @@ public class AssistantPromptBuilder {
             - get_open_problem: the statement of the problem the user has open (never the answer).
             - get_my_progress: the user's own solved counts and topics, for "what should I practise" questions.
             - list_contests: active, upcoming or past contests and their times (UTC).
-            If a tool answer starts with LOCKED, follow the contest lock below.
+            - post_discussion / report_problem: only when the user asks you to post or report.
+              These never run directly: the user sees an Approve / Reject card. After calling one,
+              tell the user to review the card. Never say it was posted or sent.
+            If a tool answer starts with LOCKED or REFUSED, follow the contest lock below.
             """;
 
     private static final String CONTEST_LOCK = """
