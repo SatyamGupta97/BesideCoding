@@ -121,7 +121,7 @@ function Contest() {
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
             <div>
               <h1 className="text-3xl font-bold text-gray-900 mb-2">Contest Management</h1>
-              <p className="text-gray-600">Manage and organize your programming contests</p>
+              <p className="text-gray-600">Schedule timed MCQ rounds and manage existing contests</p>
             </div>
             <button
               onClick={handleCreateContest}
@@ -146,7 +146,7 @@ function Contest() {
               </svg>
             </div>
             <h3 className="text-xl font-semibold text-gray-900 mb-2">No contests yet</h3>
-            <p className="text-gray-600 mb-6">Get started by creating your first programming contest.</p>
+            <p className="text-gray-600 mb-6">Get started by creating your first timed contest.</p>
             <button
               onClick={handleCreateContest}
               className="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-6 py-3 rounded-xl font-medium transition-colors duration-200"

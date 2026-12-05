@@ -1,6 +1,9 @@
 # Getting started on besideCoding
 
-besideCoding is a practice site for coding interview questions. You solve problems on your
+besideCoding is a practice site for the non-coding sections of online assessments (OAs):
+Aptitude, Operating Systems (OS), DBMS, Computer Networks (CN) and OOPS. Questions are
+multiple-choice (MCQ) or have a numerical answer, like the MCQ round companies run alongside the
+coding round. For coding questions use a coding platform; besideCoding covers the rest. You solve problems on your
 own, take part in timed contests, read and write discussions, and track your progress on your
 profile.
 

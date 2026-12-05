@@ -273,11 +273,13 @@ const ContestProblemDetailPage = () => {
                   ))}
                 </div>
               ) : (
-                <textarea
-                  placeholder="Enter your answer here..."
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  placeholder="Enter your answer"
                   value={userAnswer}
                   onChange={(e) => setUserAnswer(e.target.value)}
-                  className="w-full h-full min-h-[200px] p-3 bg-[#1e1e1e] border border-neutral-600 rounded-lg text-sm resize-none focus:ring-1 focus:ring-yellow-500 focus:border-yellow-500 outline-none leading-relaxed"
+                  className="w-full p-3 bg-[#1e1e1e] border border-neutral-600 rounded-lg text-sm focus:ring-1 focus:ring-yellow-500 focus:border-yellow-500 outline-none"
                 />
               )}
             </div>

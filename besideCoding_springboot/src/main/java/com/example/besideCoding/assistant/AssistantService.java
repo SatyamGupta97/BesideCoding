@@ -36,6 +36,7 @@ public class AssistantService {
     private static final Pattern HINT_REQUEST = Pattern.compile(
             "(?i)\\b(hint|hints|solution|solve|solved|approach|algorithm|logic|answer|ans|"
                     + "pseudocode|complexity|optimis|optimiz|edge case|test case|dry run|"
+                    + "formula|shortcut|trick|eliminate|rule out|correct option|right option|which option|"
                     + "how do i (solve|approach|start)|help me (solve|with the problem))\\b");
 
     private static final int MAX_MESSAGE_CHARS = 4000;

@@ -428,7 +428,7 @@ const ProblemDetail = () => {
                   </div>
                 ) : (<p className="text-gray-400">MCQ options not available for this problem.</p>)
               ) : (
-                <textarea placeholder="Enter your code or answer here..." value={userAnswer} onChange={(e) => setUserAnswer(e.target.value)} className="w-full h-64 p-3 bg-[#252526] border border-neutral-600 rounded text-sm resize-none focus:ring-1 focus:ring-yellow-500 focus:border-yellow-500 outline-none leading-relaxed" />
+                <input type="text" inputMode="decimal" placeholder="Enter your answer" value={userAnswer} onChange={(e) => setUserAnswer(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") handleSubmit(); }} className="w-full p-3 bg-[#252526] border border-neutral-600 rounded text-sm focus:ring-1 focus:ring-yellow-500 focus:border-yellow-500 outline-none" />
               )}
             </div>
             <div className="text-right mt-6 shrink-0">

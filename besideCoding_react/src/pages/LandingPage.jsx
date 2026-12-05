@@ -62,7 +62,7 @@ function LandingPage() {
               Product
             </button>
             <button onClick={() => scrollToSection(developerRef)} className="text-white hover:text-gray-300 transition-colors duration-200 focus:outline-none cursor-pointer">
-              Developer
+              Why besideCoding
             </button>
             <button
               onClick={() => {
@@ -103,10 +103,12 @@ function LandingPage() {
             </div>
             <div className="md:w-1/2 text-center md:text-left p-4 md:p-8 order-1 md:order-2">
               <h1 className="text-4xl md:text-5xl font-extrabold mb-4 md:mb-6 leading-tight">
-                A New Way to Learn
+                Clear the MCQ round of your online assessment
               </h1>
               <p className="text-md md:text-lg mb-6 md:mb-8 leading-relaxed max-w-lg mx-auto md:mx-0">
-                BesideCoding is the best platform to help you enhance your skills, expand your knowledge and prepare for technical interviews.
+                LeetCode prepares you for the coding questions. besideCoding prepares you for everything
+                else in the OA: Aptitude, Operating Systems, DBMS, Computer Networks and OOPS, practised
+                as the multiple-choice and numerical questions companies actually ask.
               </p>
               <button
                 onClick={() => {
@@ -136,20 +138,20 @@ function LandingPage() {
         <section ref={exploreRef} className="min-h-screen bg-white py-20 px-8 flex flex-col items-center justify-center text-gray-800 shadow-inner">
           <h2 className="text-4xl md:text-5xl font-bold mb-8 text-center text-gray-900">Explore BesideCoding</h2>
           <p className="text-lg md:text-xl text-center max-w-3xl leading-relaxed text-gray-700">
-            Dive into a vast collection of Aptitude, Operating System, Database Management System, Object Oriented Programming, Computer Network problems, and articles. Discover new concepts and master your skills in various programming languages.
+            Practise the non-coding sections of online assessments: Aptitude, Operating Systems, Database Management Systems, Computer Networks and Object Oriented Programming. Filter by subject, topic and the companies that ask each question.
           </p>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mt-12 w-full max-w-6xl">
             <div className="bg-gray-100 p-6 rounded-lg shadow-xl hover:shadow-2xl transition-shadow duration-300">
               <h3 className="text-2xl font-semibold mb-3 text-gray-800">Problem Set</h3>
-              <p className="text-gray-600">Thousands of problems to challenge yourself with, categorized by difficulty and topic.</p>
+              <p className="text-gray-600">MCQ and numerical-answer questions organised by subject, topic, difficulty and company.</p>
             </div>
             <div className="bg-gray-100 p-6 rounded-lg shadow-xl hover:shadow-2xl transition-shadow duration-300">
-              <h3 className="text-2xl font-semibold mb-3 text-gray-800">Learn Resources</h3>
-              <p className="text-gray-600">Comprehensive guides and articles to deepen your understanding of algorithms and data structures.</p>
+              <h3 className="text-2xl font-semibold mb-3 text-gray-800">Explained Solutions</h3>
+              <p className="text-gray-600">Each question comes with a written explanation, so you learn the concept and not just the option.</p>
             </div>
             <div className="bg-gray-100 p-6 rounded-lg shadow-xl hover:shadow-2xl transition-shadow duration-300">
               <h3 className="text-2xl font-semibold mb-3 text-gray-800">Contests</h3>
-              <p className="text-gray-600">Participate in weekly contests to test your knowledge and compete with others.</p>
+              <p className="text-gray-600">Timed rounds that feel like a real OA section, with a leaderboard and solutions afterwards.</p>
             </div>
           </div>
         </section>
@@ -158,21 +160,21 @@ function LandingPage() {
         <section ref={productRef} className="min-h-screen bg-white py-20 px-8 flex flex-col items-center justify-center text-gray-800">
           <h2 className="text-4xl md:text-5xl font-bold mb-8 text-center text-gray-900">Our Product Features</h2>
           <p className="text-lg md:text-xl text-center max-w-3xl leading-relaxed text-gray-700">
-            BesideCoding offers powerful tools and features designed to accelerate your coding journey and interview preparation.
+            Everything you need to prepare the aptitude and CS-fundamentals rounds in one place.
           </p>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mt-12 w-full max-w-5xl">
             <div className="bg-gray-100 p-6 rounded-lg shadow-xl hover:shadow-2xl transition-shadow duration-300 flex items-start space-x-4">
               <span className="text-green-600 text-3xl">💡</span>
               <div>
-                <h3 className="text-2xl font-semibold mb-2 text-gray-800">Interactive Playground</h3>
-                <p className="text-gray-600">Practice coding directly in your browser with a robust code editor.</p>
+                <h3 className="text-2xl font-semibold mb-2 text-gray-800">Instant Grading</h3>
+                <p className="text-gray-600">Pick an option or type a numerical answer and know right away whether you got it.</p>
               </div>
             </div>
             <div className="bg-gray-100 p-6 rounded-lg shadow-xl hover:shadow-2xl transition-shadow duration-300 flex items-start space-x-4">
               <span className="text-blue-600 text-3xl">📊</span>
               <div>
-                <h3 className="text-2xl font-semibold mb-2 text-gray-800">Detailed Solutions</h3>
-                <p className="text-gray-600">Access official solutions and community discussions for every problem.</p>
+                <h3 className="text-2xl font-semibold mb-2 text-gray-800">Ask Beside</h3>
+                <p className="text-gray-600">An assistant that explains a question step by step and gives hints, and stays quiet during live contests.</p>
               </div>
             </div>
             <div className="bg-gray-100 p-6 rounded-lg shadow-xl hover:shadow-2xl transition-shadow duration-300 flex items-start space-x-4">
@@ -194,22 +196,22 @@ function LandingPage() {
 
         {/* Developer Section (ref={developerRef}) ... */}
         <section ref={developerRef} className="min-h-screen bg-white py-20 px-8 flex flex-col items-center justify-center text-gray-800 shadow-inner">
-          <h2 className="text-4xl md:text-5xl font-bold mb-8 text-center text-gray-900">For Developers</h2>
+          <h2 className="text-4xl md:text-5xl font-bold mb-8 text-center text-gray-900">Why besideCoding</h2>
           <p className="text-lg md:text-xl text-center max-w-3xl leading-relaxed text-gray-700">
-            BesideCoding is trusted by top tech companies and used by millions of developers worldwide for interview preparation and skill enhancement.
+            Most OAs have a coding section and an MCQ section. There are great platforms for the first; besideCoding is built for the second.
           </p>
           <div className="flex flex-wrap justify-center gap-8 mt-12 max-w-6xl">
             <div className="bg-gray-100 p-6 rounded-lg shadow-xl hover:shadow-2xl transition-shadow duration-300 text-center">
-              <h3 className="text-2xl font-semibold mb-2 text-gray-800">Interview Prep</h3>
-              <p className="text-gray-600">Master common interview patterns and ace your technical interviews.</p>
+              <h3 className="text-2xl font-semibold mb-2 text-gray-800">Company-wise Practice</h3>
+              <p className="text-gray-600">See which companies ask a question and practise their pattern before your OA.</p>
             </div>
             <div className="bg-gray-100 p-6 rounded-lg shadow-xl hover:shadow-2xl transition-shadow duration-300 text-center">
-              <h3 className="text-2xl font-semibold mb-2 text-gray-800">Skill Building</h3>
-              <p className="text-gray-600">Continuously improve your problem-solving abilities and coding proficiency.</p>
+              <h3 className="text-2xl font-semibold mb-2 text-gray-800">Topic-wise Progress</h3>
+              <p className="text-gray-600">Track what you have solved in each subject and topic to find your weak areas.</p>
             </div>
             <div className="bg-gray-100 p-6 rounded-lg shadow-xl hover:shadow-2xl transition-shadow duration-300 text-center">
-              <h3 className="text-2xl font-semibold mb-2 text-gray-800">Career Growth</h3>
-              <p className="text-gray-600">Open doors to new opportunities with a strong coding foundation.</p>
+              <h3 className="text-2xl font-semibold mb-2 text-gray-800">Community</h3>
+              <p className="text-gray-600">Share interview experiences and discuss tricky questions with other candidates.</p>
             </div>
           </div>
         </section>

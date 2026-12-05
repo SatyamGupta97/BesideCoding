@@ -1,9 +1,15 @@
 # besideCoding
 
-A coding-practice platform for interview preparation: a searchable problem bank, timed
-contests with leaderboards, community discussions, progress tracking, an admin console, and
-**Ask Beside**, an in-app assistant that answers questions about the site and coaches users
-through problems. It uses hybrid retrieval (BM25 plus embeddings, optionally stored in
+A practice platform for the **non-coding sections of online assessments (OAs)**: Aptitude,
+Operating Systems, DBMS, Computer Networks and OOPS, asked as multiple-choice or
+numerical-answer questions. Most OAs pair a coding round with an MCQ round; there are mature
+platforms for the coding round (LeetCode and others), but little focused practice for the MCQ
+round. besideCoding fills that gap.
+
+It has a question bank filtered by subject, topic, difficulty and company, timed contests that
+mirror an OA section, explained solutions, community discussions, progress tracking, an admin
+console, and **Ask Beside**, an in-app assistant that answers questions about the site and
+explains questions step by step. It uses hybrid retrieval (BM25 plus embeddings, optionally stored in
 ChromaDB) and OpenAI-style tool calling, and a server-enforced contest lock stops it giving hints
 during live contests.
 
@@ -14,9 +20,10 @@ during live contests.
 
 ## Features
 
-- **Problems**: category, topic, company and title-search filters (applied on the server);
-  multiple-choice and integer answers; likes and dislikes; written solutions.
-- **Contests**: active, upcoming and past contests; join and end participation; graded
+- **Questions**: Aptitude, OS, DBMS, CN and OOPS; MCQ and numerical answers graded instantly;
+  subject, topic, company and title-search filters (applied on the server); likes and dislikes;
+  written explanations.
+- **Contests**: timed rounds that mirror an OA section; join and end participation; graded
   submissions; leaderboard; post-contest solutions.
 - **Discussions**: posts in four categories (Question, Article, Contest, Interview).
 - **Profile**: editable details and avatar, solved counts per difficulty and topic, recent activity.
@@ -109,15 +116,15 @@ Measured on this repository (k = 5, embeddings from `nomic-embed-text` via Ollam
 
 | Retriever | Recall@5 | MRR@5 | Hit@5 |
 | --- | --- | --- | --- |
-| BM25 | 0.844 | 0.681 | 0.844 |
-| Dense (`nomic-embed-text`) | 0.938 | 0.885 | 0.938 |
+| BM25 | 0.828 | 0.683 | 0.844 |
+| Dense (`nomic-embed-text`) | 0.938 | 0.870 | 0.938 |
 | Hybrid BM25 + dense (RRF) | 0.938 | 0.779 | 0.938 |
 | Hybrid via ChromaDB | 0.938 | 0.779 | 0.938 |
 
 How to read these:
-- Hybrid retrieval raises recall from 0.844 to 0.938 over BM25 alone.
+- Hybrid retrieval raises recall from 0.828 to 0.938 over BM25 alone.
 - On this small, paraphrase-heavy set, dense retrieval alone ranks the right chunk higher
-  (MRR 0.885). Equal-weight RRF lets BM25 promote keyword matches above it.
+  (MRR 0.870). Equal-weight RRF lets BM25 promote keyword matches above it.
 - Hybrid is the default because it keeps exact-term matches (problem types, feature names)
   and survives an embedding outage. Set `ASSISTANT_RETRIEVAL_MODE=dense` to prefer ranking.
 - The ChromaDB row matches the in-memory row, which confirms both stores return the same

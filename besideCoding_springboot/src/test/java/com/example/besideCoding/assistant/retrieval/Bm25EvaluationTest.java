@@ -33,6 +33,6 @@ class Bm25EvaluationTest {
     }
 
     // Set slightly below the measured values so the test catches regressions, not noise.
-    static final double BM25_RECALL_FLOOR = 0.80; // measured 0.844
-    static final double BM25_MRR_FLOOR = 0.62;   // measured 0.681
+    static final double BM25_RECALL_FLOOR = 0.80; // measured 0.828
+    static final double BM25_MRR_FLOOR = 0.62;   // measured 0.683
 }
