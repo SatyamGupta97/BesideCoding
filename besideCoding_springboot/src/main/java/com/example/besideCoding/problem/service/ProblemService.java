@@ -1,56 +1,69 @@
 package com.example.besideCoding.problem.service;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
+import org.springframework.web.server.ResponseStatusException;
+
 import com.example.besideCoding.problem.dto.ProblemContributionRequestDTO;
 import com.example.besideCoding.problem.model.Problems;
 import com.example.besideCoding.problem.repository.ProblemRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Service;
-import org.springframework.util.StringUtils;
 
-import java.util.Collections;
-import java.util.List;
-import java.util.Map;
-import java.util.stream.Collectors;
+import jakarta.persistence.criteria.Predicate;
 
 @Service
 public class ProblemService {
 
+    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final Set<String> DIFFICULTIES = Set.of("Easy", "Medium", "Hard");
+
     private final ProblemRepository problemRepository;
 
-    @Autowired
     public ProblemService(ProblemRepository problemRepository) {
         this.problemRepository = problemRepository;
     }
 
+    /** Live problems matching every filter that is set; empty filters are ignored. */
     public List<Problems> getProblems(String category, List<String> subCategories, List<String> companies, String searchTerm) {
-        String effectiveCategory = normalizeSingleParam(category, "All Problems");
-        String effectiveSearchTerm = StringUtils.hasText(searchTerm) ? searchTerm.trim() : null;
+        String effectiveCategory = StringUtils.hasText(category) && !category.equalsIgnoreCase("All Problems")
+                ? category.trim() : null;
+        String effectiveSearch = StringUtils.hasText(searchTerm) ? searchTerm.trim().toLowerCase() : null;
+        List<String> effectiveSubCategories = nonBlank(subCategories);
+        List<String> effectiveCompanies = nonBlank(companies);
 
-        // For list parameters, pass null if the list is null or empty, otherwise pass the list.
-        // The JPQL query (:paramList IS NULL OR field IN :paramList) handles null lists correctly.
-        List<String> effectiveSubCategories = (subCategories != null && !subCategories.isEmpty()) ? subCategories : null;
-        List<String> effectiveCompanies = (companies != null && !companies.isEmpty()) ? companies : null;
-
-        return problemRepository.findProblemsByMultipleFilters(
-                effectiveCategory,
-                effectiveSubCategories,
-                effectiveCompanies,
-                effectiveSearchTerm
-        );
-    }
-
-    // Renamed for clarity as it's for single string parameters
-    private String normalizeSingleParam(String paramValue, String allIdentifierValue) {
-        if (StringUtils.hasText(paramValue) && !paramValue.equalsIgnoreCase(allIdentifierValue)) {
-            return paramValue.trim();
-        }
-        return null;
+        Specification<Problems> spec = (root, query, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            predicates.add(cb.equal(root.get("status"), Problems.Status.Live));
+            if (effectiveCategory != null) {
+                predicates.add(cb.equal(root.get("category"), effectiveCategory));
+            }
+            if (!effectiveSubCategories.isEmpty()) {
+                predicates.add(root.get("subCategory").in(effectiveSubCategories));
+            }
+            if (!effectiveCompanies.isEmpty()) {
+                predicates.add(root.get("company").in(effectiveCompanies));
+            }
+            if (effectiveSearch != null) {
+                predicates.add(cb.like(cb.lower(root.get("title")), "%" + escapeLike(effectiveSearch) + "%", '\\'));
+            }
+            return cb.and(predicates.toArray(Predicate[]::new));
+        };
+        return problemRepository.findAll(spec, Sort.by("id"));
     }
 
     public Problems getProblemById(int id) {
-        return problemRepository.findById(id)
-                .orElse(null); // Consider throwing a custom NotFoundException
+        return problemRepository.findById(id).orElse(null);
     }
 
     public List<String> getAllSubCategories() {
@@ -64,60 +77,85 @@ public class ProblemService {
     }
 
     public Map<String, Long> getProblemCountsByDifficulty() {
-        List<Object[]> results = problemRepository.countProblemsByDifficulty();
-
-        // Convert the list of Object[] to a Map<String, Long>
-        return results.stream()
-                .collect(Collectors.toMap(
-                        // The first element (index 0) is the difficulty (String)
-                        resultArray -> StringUtils.capitalize((String) resultArray[0]),
-                        // The second element (index 1) is the count (Long)
-                        resultArray -> (Long) resultArray[1]
-                ));
+        Map<String, Long> counts = new LinkedHashMap<>();
+        for (Object[] row : problemRepository.countProblemsByDifficulty()) {
+            String difficulty = row[0] == null ? "Unknown" : StringUtils.capitalize(row[0].toString().trim().toLowerCase());
+            counts.merge(difficulty, ((Number) row[1]).longValue(), Long::sum);
+        }
+        return counts;
     }
 
-    // If findAdditionalInfoByProblemId is needed:
-    // public String getAdditionalInfoForProblem(int id) {
-    //     return problemRepository.findAdditionalInfoByProblemId(id);
-    // }
-
+    @Transactional
     public void contributeProblem(ProblemContributionRequestDTO dto) {
-        try {
-            Problems problem = new Problems();
-            problem.setTitle(dto.getTitle());
-            problem.setDescription(dto.getDescription());
-            problem.setProblemType(Problems.ProblemType.valueOf(dto.getProblemType()));
-            problem.setSolution(dto.getSolution());
-            problem.setCategory(dto.getCategory());
-            problem.setDifficulty(dto.getDifficulty());
-            problem.setSubCategory(dto.getSubCategory());
-            problem.setCompany(dto.getCompany());
-            problem.setStatus(Problems.Status.Need_Approval); // always need approval
-            problem.setLikes(0);
-            problem.setDislikes(0);
-            problem.setViews(0);
-            problem.setReports(0);
-
-            // Build additionalInfo JSON
-            ObjectMapper mapper = new ObjectMapper();
-            if ("MCQ".equalsIgnoreCase(dto.getProblemType())) {
-                problem.setAdditionalInfo(
-                        mapper.writeValueAsString(Map.of(
-                                "options", dto.getOptions(),
-                                "answer", dto.getAnswer()
-                        ))
-                );
-            } else {
-                problem.setAdditionalInfo(
-                        mapper.writeValueAsString(Map.of(
-                                "answer", dto.getAnswer()
-                        ))
-                );
-            }
-
-            problemRepository.save(problem);
-        } catch (Exception e) {
-            throw new RuntimeException("Failed to contribute problem: " + e.getMessage());
+        if (!StringUtils.hasText(dto.getTitle()) || !StringUtils.hasText(dto.getDescription())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Title and description are required.");
         }
+        if (!StringUtils.hasText(dto.getAnswer())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "An answer is required.");
+        }
+        Problems.ProblemType type;
+        try {
+            type = Problems.ProblemType.valueOf(dto.getProblemType());
+        } catch (IllegalArgumentException | NullPointerException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Problem type must be Integer or MCQ.");
+        }
+        if (dto.getDifficulty() != null && !DIFFICULTIES.contains(dto.getDifficulty())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Difficulty must be Easy, Medium or Hard.");
+        }
+
+        Map<String, Object> info = new LinkedHashMap<>();
+        if (type == Problems.ProblemType.MCQ) {
+            List<String> options = nonBlank(dto.getOptions());
+            if (options.size() < 2) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "MCQ problems need at least two options.");
+            }
+            if (options.stream().noneMatch(option -> option.trim().equalsIgnoreCase(dto.getAnswer().trim()))) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The correct answer must match one of the options.");
+            }
+            info.put("options", options);
+        }
+        info.put("answer", dto.getAnswer().trim());
+
+        Problems problem = new Problems();
+        problem.setTitle(dto.getTitle().trim());
+        problem.setDescription(dto.getDescription());
+        problem.setProblemType(type);
+        problem.setSolution(dto.getSolution());
+        problem.setCategory(dto.getCategory());
+        problem.setDifficulty(dto.getDifficulty());
+        problem.setSubCategory(dto.getSubCategory());
+        problem.setCompany(dto.getCompany());
+        problem.setStatus(Problems.Status.Need_Approval);
+        try {
+            problem.setAdditionalInfo(MAPPER.writeValueAsString(info));
+        } catch (Exception ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Could not store the answer.");
+        }
+        problemRepository.save(problem);
+    }
+
+    // ---- Admin review ----
+
+    public List<Problems> getProblemsByStatus(Problems.Status status) {
+        return problemRepository.findByStatusOrderByIdAsc(status);
+    }
+
+    @Transactional
+    public Problems setStatus(int problemId, Problems.Status status) {
+        Problems problem = problemRepository.findById(problemId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Problem not found"));
+        problem.setStatus(status);
+        return problemRepository.save(problem);
+    }
+
+    private static List<String> nonBlank(List<String> values) {
+        if (values == null) {
+            return List.of();
+        }
+        return values.stream().filter(StringUtils::hasText).map(String::trim).toList();
+    }
+
+    private static String escapeLike(String value) {
+        return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 }

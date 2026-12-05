@@ -30,6 +30,7 @@ public class Contest {
     private LocalDateTime createdAt = LocalDateTime.now();
 
     @OneToMany(mappedBy = "contest", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("id ASC") // problem index in the URL depends on a stable order
     private List<ContestProblem> contestProblems;
 
 }

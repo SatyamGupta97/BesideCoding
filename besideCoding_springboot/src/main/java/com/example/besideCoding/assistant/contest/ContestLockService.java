@@ -14,7 +14,7 @@ import lombok.RequiredArgsConstructor;
  *
  * <p>Two rules, both enforced server-side:
  * <ul>
- *   <li>a problem is locked while it belongs to a visible contest whose window contains now;</li>
+ *   <li>a problem is locked while it belongs to a contest whose window contains now;</li>
  *   <li>a user is locked while they are taking part in such a contest, which also stops them
  *       from pasting the statement into the general chat and asking there.</li>
  * </ul>

@@ -38,7 +38,7 @@ public class ProfileService {
         });
 
         profileRepository.findTotalSubmissionsByUserId(userId)
-                .ifPresent(p -> dto.setTotalSubmissions(Optional.ofNullable(p.getCount()).orElse(0)));
+                .ifPresent(p -> dto.setTotalSubmissions(toInt(p.getCount())));
 
         // Accepted counts by difficulty → for totalSolved too
         Map<String, Integer> difficultyMap = new HashMap<>();
@@ -47,9 +47,9 @@ public class ProfileService {
         var accepted = profileRepository.findAcceptedCountsByDifficulty(userId);
         if (accepted.isPresent()) {
             var data = accepted.get();
-            int easy = Optional.ofNullable(data.getEasy()).orElse(0);
-            int medium = Optional.ofNullable(data.getMedium()).orElse(0);
-            int hard = Optional.ofNullable(data.getHard()).orElse(0);
+            int easy = toInt(data.getEasy());
+            int medium = toInt(data.getMedium());
+            int hard = toInt(data.getHard());
             difficultyMap.put("Easy", easy);
             difficultyMap.put("Medium", medium);
             difficultyMap.put("Hard", hard);
@@ -61,16 +61,18 @@ public class ProfileService {
         Map<String, Integer> categoryMap = profileRepository.findCategoryCountsByUserId(userId)
                 .stream()
                 .collect(Collectors.toMap(
-                        ProfileRepository.CategoryCountProjection::getCategory,
-                        p -> Optional.ofNullable(p.getCount()).orElse(0)
+                        p -> p.getCategory() == null ? "Other" : p.getCategory(),
+                        p -> toInt(p.getCount()),
+                        Integer::sum
                 ));
         dto.setSubmissionsByCategory(categoryMap);
 
         Map<String, Integer> topicMap = profileRepository.findTopicCountsByUserId(userId)
                 .stream()
                 .collect(Collectors.toMap(
-                        ProfileRepository.TopicCountProjection::getTopic,
-                        p -> Optional.ofNullable(p.getCount()).orElse(0)
+                        p -> p.getTopic() == null ? "Other" : p.getTopic(),
+                        p -> toInt(p.getCount()),
+                        Integer::sum
                 ));
         dto.setSubmissionsByTopic(topicMap);
 
@@ -88,5 +90,9 @@ public class ProfileService {
         dto.setRecentSubmissions(recentList);
 
         return dto;
+    }
+
+    private static int toInt(Number value) {
+        return value == null ? 0 : value.intValue();
     }
 }

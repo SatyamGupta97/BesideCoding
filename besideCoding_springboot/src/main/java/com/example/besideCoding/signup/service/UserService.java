@@ -1,168 +1,145 @@
 package com.example.besideCoding.signup.service;
 
-import com.google.api.client.googleapis.auth.oauth2.GoogleIdToken;
-import com.google.api.client.googleapis.auth.oauth2.GoogleIdTokenVerifier;
-import com.google.api.client.http.javanet.NetHttpTransport;
-import com.google.api.client.json.jackson2.JacksonFactory;
-import org.springframework.beans.factory.annotation.Value;
-
-import com.cloudinary.Cloudinary;
-import com.cloudinary.utils.ObjectUtils;
-import com.example.besideCoding.signup.dto.EditProfileRequestDTO;
-import com.example.besideCoding.signup.model.Users;
-import com.example.besideCoding.signup.repository.UserRepository;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.multipart.MultipartFile;
-
 import java.io.IOException;
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
+
+import com.cloudinary.Cloudinary;
+import com.cloudinary.utils.ObjectUtils;
+import com.example.besideCoding.auth.PasswordService;
+import com.example.besideCoding.signup.dto.EditProfileRequestDTO;
+import com.example.besideCoding.signup.dto.SignupRequestDTO;
+import com.example.besideCoding.signup.model.Users;
+import com.example.besideCoding.signup.repository.UserRepository;
+
 @Service
 public class UserService {
 
+    private static final int MIN_PASSWORD_LENGTH = 6;
+
     private final UserRepository userRepository;
     private final Cloudinary cloudinary;
+    private final PasswordService passwordService;
 
-    @Value("${google.client.id}")
-    private String googleClientId;
-
-    @Autowired
-    public UserService(UserRepository userRepository, Cloudinary cloudinary) {
+    public UserService(UserRepository userRepository, Cloudinary cloudinary, PasswordService passwordService) {
         this.userRepository = userRepository;
         this.cloudinary = cloudinary;
-    }
-
-    public boolean emailExists(String email) {
-        return userRepository.countByEmail(email) > 0;
-    }
-
-    public Users createUser(Users user) {
-        return userRepository.save(user);
-    }
-
-    public Users signInUser(String email, String password) {
-        return userRepository.findByEmailAndPassword(email, password);
-    }
-
-    public Users findByEmail(String email) {
-        return userRepository.findByEmail(email).orElse(null);
+        this.passwordService = passwordService;
     }
 
     @Transactional
-    public Users verifyGoogleTokenAndGetOrCreateUser(String idTokenString) throws Exception {
-        GoogleIdTokenVerifier verifier = new GoogleIdTokenVerifier.Builder(new NetHttpTransport(), JacksonFactory.getDefaultInstance())
-                .setAudience(Collections.singletonList(googleClientId))
-                .build();
+    public Users createUser(SignupRequestDTO request) {
+        String email = normalizeEmail(request.getEmail());
+        String name = request.getName() == null ? "" : request.getName().trim();
+        String password = request.getPassword();
 
-        GoogleIdToken idToken = verifier.verify(idTokenString);
-        if (idToken == null) {
-            throw new IllegalArgumentException("Invalid ID token.");
+        if (email == null || !email.contains("@")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Please enter a valid e-mail address.");
+        }
+        if (name.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Please enter a username.");
+        }
+        if (password == null || password.length() < MIN_PASSWORD_LENGTH) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Password must be at least " + MIN_PASSWORD_LENGTH + " characters.");
+        }
+        if (userRepository.existsByEmailIgnoreCase(email)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Email already exists");
         }
 
-        GoogleIdToken.Payload payload = idToken.getPayload();
-
-        // Extract user information from the token
-        String email = payload.getEmail();
-        String googleUserId = payload.getSubject(); // This is the unique, stable ID for the Google user
-        String name = (String) payload.get("name");
-        String pictureUrl = (String) payload.get("picture");
-
-        // Check if user already exists with this email
-        Optional<Users> userOptional = userRepository.findByEmail(email);
-
-        if (userOptional.isPresent()) {
-            // User exists, this is a SIGN-IN
-            Users existingUser = userOptional.get();
-            // Optional: Update their googleId or profile picture if it's missing
-            if (existingUser.getGoogleId() == null) {
-                existingUser.setGoogleId(googleUserId);
-            }
-            if (existingUser.getProfilePic() == null || existingUser.getProfilePic().isEmpty()) {
-                existingUser.setProfilePic(pictureUrl);
-            }
-            return userRepository.save(existingUser);
-        } else {
-            // User does not exist, this is a SIGN-UP
-            Users newUser = new Users();
-            newUser.setEmail(email);
-            newUser.setName(name);
-            newUser.setGoogleId(googleUserId); // Store the unique Google ID
-            newUser.setProfilePic(pictureUrl); // Store the Google profile picture URL
-
-            // Users signing up with Google don't use our password system
-            newUser.setPassword(null);
-
-            // Set default values as in your model
-            newUser.set_admin(false);
-            newUser.setStatus(Users.Status.active);
-
-            return userRepository.save(newUser);
-        }
+        Users user = new Users();
+        user.setName(name);
+        user.setEmail(email);
+        user.setPassword(passwordService.hash(password));
+        user.set_admin(false);
+        user.setStatus(Users.Status.active);
+        return userRepository.save(user);
     }
 
-    @Transactional // It's good practice to make this transactional
-    public Users findOrCreateGoogleUser(String email, String name, String pictureUrl) {
-        // Check if the user already exists by email
-        Optional<Users> userOptional = userRepository.findByEmail(email);
-
-        if (userOptional.isPresent()) {
-            // User exists, return them (this is a sign-in)
-            return userOptional.get();
-        } else {
-            // User does not exist, create a new one (this is a sign-up)
-            Users newUser = new Users();
-            newUser.setEmail(email);
-            newUser.setName(name);
-            newUser.setProfilePic(pictureUrl); // Set the profile picture from Google
-
-            // For Google users, they don't use our password system.
-            // It's good practice to leave the password field null or set it to a non-usable value.
-            newUser.setPassword(null);
-
-            // Set default values as needed by your User model
-            newUser.set_admin(false);
-            newUser.setStatus(Users.Status.active); // Assuming you have an enum or similar for status
-
-            return userRepository.save(newUser);
+    /**
+     * Verifies e-mail and password. A password stored in plain text by an older version is
+     * accepted once and immediately re-saved as a BCrypt hash.
+     */
+    @Transactional
+    public Optional<Users> signIn(String email, String password) {
+        Optional<Users> found = userRepository.findFirstByEmailIgnoreCase(normalizeEmail(email));
+        if (found.isEmpty() || !passwordService.matches(password, found.get().getPassword())) {
+            return Optional.empty();
         }
+        Users user = found.get();
+        if (passwordService.needsUpgrade(user.getPassword())) {
+            user.setPassword(passwordService.hash(password));
+            userRepository.save(user);
+        }
+        return Optional.of(user);
+    }
+
+    @Transactional
+    public Users findOrCreateGoogleUser(String email, String name, String pictureUrl, String googleSubject) {
+        Optional<Users> existing = userRepository.findFirstByEmailIgnoreCase(normalizeEmail(email));
+        if (existing.isPresent()) {
+            Users user = existing.get();
+            boolean changed = false;
+            if (user.getProfilePic() == null || user.getProfilePic().isBlank()) {
+                user.setProfilePic(pictureUrl);
+                changed = true;
+            }
+            return changed ? userRepository.save(user) : user;
+        }
+
+        Users user = new Users();
+        user.setEmail(normalizeEmail(email));
+        user.setName(name == null || name.isBlank() ? email : name);
+        user.setProfilePic(pictureUrl);
+        user.setPassword(null); // Google accounts have no local password
+        user.set_admin(false);
+        user.setStatus(Users.Status.active);
+        return userRepository.save(user);
     }
 
     @Transactional
     public void updateProfile(Integer userId, EditProfileRequestDTO dto) {
         Users user = userRepository.findById(userId)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
 
-        if (dto.getName() != null  && !dto.getName().trim().isEmpty()) {
-            user.setName(dto.getName());
+        if (hasText(dto.getName())) {
+            user.setName(dto.getName().trim());
         }
-        if (dto.getEmail() != null  && !dto.getEmail().trim().isEmpty()) {
-            // Add email validation if necessary
-            user.setEmail(dto.getEmail());
+        if (hasText(dto.getEmail())) {
+            String email = normalizeEmail(dto.getEmail());
+            if (!email.contains("@")) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Please enter a valid e-mail address.");
+            }
+            if (!email.equalsIgnoreCase(user.getEmail()) && userRepository.existsByEmailIgnoreCase(email)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "That e-mail address is already in use.");
+            }
+            user.setEmail(email);
         }
-        if (dto.getBio() != null  && !dto.getBio().trim().isEmpty()) {
+        if (hasText(dto.getBio())) {
             user.setBio(dto.getBio());
         }
-        if (dto.getCollege_or_company() != null  && !dto.getCollege_or_company().trim().isEmpty()) {
+        if (hasText(dto.getCollege_or_company())) {
             user.setCollege_or_company(dto.getCollege_or_company());
         }
-        if (dto.getGoogleId() != null  && !dto.getGoogleId().trim().isEmpty()) {
+        if (hasText(dto.getGoogleId())) {
             user.setGoogleId(dto.getGoogleId());
         }
-        if (dto.getLinkedinId() != null  && !dto.getLinkedinId().trim().isEmpty()) {
+        if (hasText(dto.getLinkedinId())) {
             user.setLinkedinId(dto.getLinkedinId());
         }
-        if (dto.getGithubId() != null  && !dto.getGithubId().trim().isEmpty()) {
+        if (hasText(dto.getGithubId())) {
             user.setGithubId(dto.getGithubId());
         }
-        if (dto.getPortfolioLink() != null  && !dto.getPortfolioLink().trim().isEmpty()) {
+        if (hasText(dto.getPortfolioLink())) {
             user.setPortfolioLink(dto.getPortfolioLink());
         }
-
         userRepository.save(user);
     }
 
@@ -170,27 +147,45 @@ public class UserService {
         if (file == null || file.isEmpty()) {
             throw new IllegalArgumentException("File to upload cannot be null or empty.");
         }
-        Map<?, ?> result = cloudinary.uploader().upload(file.getBytes(), ObjectUtils.emptyMap());
+        String contentType = file.getContentType();
+        if (contentType == null || !contentType.startsWith("image/")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Please upload an image file.");
+        }
+        Map<?, ?> result = cloudinary.uploader().upload(file.getBytes(), ObjectUtils.asMap("resource_type", "image"));
         String secureUrl = (String) result.get("secure_url");
         if (secureUrl == null) {
-            throw new RuntimeException("Failed to get secure_url from Cloudinary response.");
+            throw new IOException("Cloudinary did not return a secure_url.");
         }
         return secureUrl;
     }
 
-    @Transactional
     public void updateProfilePicture(Integer userId, String imageUrl) {
-        Users user = userRepository.findById(userId)
-                .orElseThrow(() -> new RuntimeException("User not found with ID: " + userId + " when updating profile picture."));
-
-        if (imageUrl == null || imageUrl.trim().isEmpty()) {
-            System.out.println("Image URL is null or empty for user " + userId + ". No update performed for profile picture via custom query.");
-            return;
+        if (hasText(imageUrl)) {
+            userRepository.updateProfilePic(userId, imageUrl);
         }
-        userRepository.updateProfilePic(userId, imageUrl);
+    }
+
+    public Optional<Users> findById(int userId) {
+        return userRepository.findById(userId);
     }
 
     public List<Users> getAllUsers() {
         return userRepository.findAll();
+    }
+
+    @Transactional
+    public Users setStatus(int userId, Users.Status status) {
+        Users user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+        user.setStatus(status);
+        return userRepository.save(user);
+    }
+
+    private static boolean hasText(String value) {
+        return value != null && !value.trim().isEmpty();
+    }
+
+    private static String normalizeEmail(String email) {
+        return email == null ? null : email.trim();
     }
 }
