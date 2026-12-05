@@ -1,6 +1,10 @@
 # Getting started on besideCoding
 
-besideCoding is a practice site for coding interview questions. You solve problems on your
+besideCoding is a practice site for the non-coding sections of online assessments (OAs):
+Aptitude, Operating Systems (OS), DBMS, Computer Networks (CN) and OOPS. Questions are
+multiple-choice (MCQ) or have a numerical answer, like the MCQ round companies run alongside the
+coding round. For coding questions use a coding platform such as LeetCode; besideCoding covers
+the rest, which is where the name comes from: it is the practice that sits beside coding. You solve problems on your
 own, take part in timed contests, read and write discussions, and track your progress on your
 profile.
 
@@ -18,7 +22,7 @@ profile.
 - You stay signed in between visits through a session cookie. Signed-in users are recognised on
   every page; pages such as problems, contests, discussions and the profile ask you to log in
   first.
-- To sign out, open the profile menu in the top-right corner of the navbar and choose log out.
+- To sign out, open the profile menu in the top-right corner of the navbar and choose **Sign Out**.
 
 ## Where things are
 

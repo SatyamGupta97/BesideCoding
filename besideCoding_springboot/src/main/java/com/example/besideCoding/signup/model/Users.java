@@ -1,5 +1,7 @@
 package com.example.besideCoding.signup.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
 import jakarta.persistence.*;
 import lombok.Data;
 import java.sql.Timestamp;
@@ -14,7 +16,8 @@ public class Users {
 
     private String name;
     private String email;
-    @Column(name = "password", nullable = true) // <-- CHANGE THIS
+    @JsonIgnore
+    @Column(name = "password", nullable = true)
     private String password;
 
     @Column(name = "bio")
@@ -56,7 +59,5 @@ public class Users {
 
     @Column(name = "profile_pic")
     private String profilePic;
-
-    // Getters and Setters
 }
 

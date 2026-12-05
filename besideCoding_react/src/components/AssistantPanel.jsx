@@ -7,6 +7,13 @@ const SITE_SUGGESTIONS = [
   "How do contests work?",
 ];
 
+const TOOL_LABELS = {
+  search_help: "Searching the help pages...",
+  get_open_problem: "Reading the problem...",
+  get_my_progress: "Checking your progress...",
+  list_contests: "Looking up contests...",
+};
+
 const PROBLEM_SUGGESTIONS = [
   "What is this problem asking?",
   "Give me a hint",
@@ -39,6 +46,7 @@ const AssistantPanel = ({ problemId = null }) => {
   const [error, setError] = useState("");
   const [meta, setMeta] = useState(null);
   const [configured, setConfigured] = useState(true);
+  const [toolStatus, setToolStatus] = useState("");
   const abortRef = useRef(null);
   const scrollRef = useRef(null);
   const inputRef = useRef(null);
@@ -91,6 +99,7 @@ const AssistantPanel = ({ problemId = null }) => {
     setInput("");
     setError("");
     setStreamText("");
+    setToolStatus("");
     setBusy(true);
 
     const controller = new AbortController();
@@ -146,7 +155,10 @@ const AssistantPanel = ({ problemId = null }) => {
 
           if (event === "meta" && payload && typeof payload === "object") {
             setMeta(payload);
+          } else if (event === "tool" && payload && typeof payload === "object") {
+            setToolStatus(TOOL_LABELS[payload.name] || "Working...");
           } else if (event === "token") {
+            setToolStatus("");
             collected += payload;
             setStreamText(collected);
           } else if (event === "blocked" && payload && typeof payload === "object") {
@@ -166,6 +178,7 @@ const AssistantPanel = ({ problemId = null }) => {
         setMessages((prev) => [...prev, { role: "assistant", content: collected }]);
       }
       setStreamText("");
+      setToolStatus("");
       setBusy(false);
       abortRef.current = null;
     }
@@ -276,7 +289,7 @@ const AssistantPanel = ({ problemId = null }) => {
         )}
 
         {busy && !streamText && (
-          <p className="text-xs text-neutral-500">Thinking...</p>
+          <p className="text-xs text-neutral-500">{toolStatus || "Thinking..."}</p>
         )}
 
         {error && (

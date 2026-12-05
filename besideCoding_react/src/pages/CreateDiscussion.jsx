@@ -18,17 +18,16 @@ const CreateDiscussion = () => {
 
     try {
       await axios.post(API_BASE_URL + 'api/discussions', {
-        userId: 1, // Replace this with the actual logged-in user ID
         title,
         description: content,
         type: category,
-      });
+      }, { withCredentials: true });
 
       // After successful submission, redirect to discussion list
       navigate('/discuss');
     } catch (err) {
       console.error('Error creating discussion:', err);
-      alert('Failed to create discussion. Try again.');
+      alert(err.response?.data?.message || 'Failed to create discussion. Try again.');
     }
   };
 

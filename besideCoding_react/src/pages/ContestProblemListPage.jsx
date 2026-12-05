@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import axios from 'axios';
-import { API_BASE_URL } from '../Constants';
+import { API_BASE_URL, parseServerDate } from '../Constants';
 
 
 const ContestProblemListPage = () => {
@@ -14,15 +14,18 @@ const ContestProblemListPage = () => {
     useEffect(() => {
         const fetchContestAndProblems = async () => {
             try {
-                const contestRes = await axios.get(`http://localhost:8080/api/contests/${contestId}`, {
+                const contestRes = await axios.get(`${API_BASE_URL}api/contests/${contestId}`, {
                     withCredentials: true,
                 });
                 setContest(contestRes.data);
 
-                const problemsRes = await axios.get(`http://localhost:8080/api/contests/${contestId}/problems`, {
-                    withCredentials: true,
-                });
-                setProblems(problemsRes.data);
+                // The API refuses the problem list until the contest starts.
+                if (parseServerDate(contestRes.data.startTime) <= new Date()) {
+                    const problemsRes = await axios.get(`${API_BASE_URL}api/contests/${contestId}/problems`, {
+                        withCredentials: true,
+                    });
+                    setProblems(problemsRes.data);
+                }
             } catch (err) {
                 console.error('Error loading contest problems:', err);
                 // Optionally, show a toast or error message to the user
@@ -43,7 +46,7 @@ const ContestProblemListPage = () => {
         );
     }
 
-    const startTime = new Date(contest.startTime);
+    const startTime = parseServerDate(contest.startTime);
     const isBeforeStart = now < startTime;
 
     return (
@@ -67,7 +70,7 @@ const ContestProblemListPage = () => {
                                     key={problem.id}
                                     onClick={() => {
                                         const nowTime = new Date();
-                                        const contestEnd = new Date(contest.endTime);
+                                        const contestEnd = parseServerDate(contest.endTime);
 
                                         if (nowTime > contestEnd) {
                                             navigate(`/problem/${problem.id}`);

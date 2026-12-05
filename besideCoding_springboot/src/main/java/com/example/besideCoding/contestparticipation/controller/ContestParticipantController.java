@@ -1,18 +1,28 @@
 package com.example.besideCoding.contestparticipation.controller;
 
+import java.time.LocalDateTime;
+import java.util.Map;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
+
+import com.example.besideCoding.auth.SessionUser;
 import com.example.besideCoding.contest.model.Contest;
 import com.example.besideCoding.contest.repository.ContestRepository;
 import com.example.besideCoding.contestparticipation.service.ContestParticipantService;
 import com.example.besideCoding.signup.model.Users;
 import com.example.besideCoding.signup.repository.UserRepository;
+
+import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
 
-import java.util.Map;
-import java.util.Optional;
-
+/** Participation always applies to the signed-in user. */
 @RestController
 @RequestMapping("/api/contest-participant")
 @RequiredArgsConstructor
@@ -23,53 +33,46 @@ public class ContestParticipantController {
     private final ContestRepository contestRepo;
 
     @PostMapping("/join")
-    public ResponseEntity<?> joinContest(@RequestParam Integer userId, @RequestParam Integer contestId) {
-        Optional<Users> user = userRepo.findById(userId);
-        Optional<Contest> contest = contestRepo.findById(contestId);
+    public ResponseEntity<String> joinContest(@RequestParam Integer contestId, HttpSession session) {
+        Users user = currentUser(session);
+        Contest contest = contest(contestId);
 
-        if (user.isEmpty() || contest.isEmpty()) {
-            return ResponseEntity.badRequest().body("Invalid user or contest ID");
+        LocalDateTime now = LocalDateTime.now();
+        if (now.isBefore(contest.getStartTime()) || now.isAfter(contest.getEndTime())) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body("This contest is not running.");
         }
-
-        boolean hasEnded = service.hasUserEndedContest(user.get(), contest.get());
-        if (hasEnded) {
-            return ResponseEntity.status(403).body("User already ended this contest");
+        if (service.hasUserEndedContest(user, contest)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body("User already ended this contest");
         }
-
-        service.markUserJoined(user.get(), contest.get());
+        service.markUserJoined(user, contest);
         return ResponseEntity.ok("User joined contest");
     }
 
     @PostMapping("/end")
-    public ResponseEntity<?> endContest(@RequestParam Integer userId, @RequestParam Integer contestId) {
-        Optional<Users> user = userRepo.findById(userId);
-        Optional<Contest> contest = contestRepo.findById(contestId);
-
-        if (user.isEmpty() || contest.isEmpty()) {
-            return ResponseEntity.badRequest().body("Invalid user or contest ID");
-        }
-
-        boolean wasUpdated = service.markUserEnded(user.get(), contest.get());
-
-        if (wasUpdated) {
+    public ResponseEntity<String> endContest(@RequestParam Integer contestId, HttpSession session) {
+        if (service.markUserEnded(currentUser(session), contest(contestId))) {
             return ResponseEntity.ok("User contest participation marked as ended");
-        } else {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                    .body("Participation record not found for this user and contest.");
         }
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body("Participation record not found for this user and contest.");
     }
 
     @GetMapping("/status")
-    public ResponseEntity<?> getParticipationStatus(@RequestParam Long userId, @RequestParam Long contestId) {
-        Optional<Users> userOpt = userRepo.findById(userId.intValue()); // Adjust if your repo takes Long
-        Optional<Contest> contestOpt = contestRepo.findById(contestId.intValue()); // Adjust if your repo takes Long
+    public ResponseEntity<Map<String, Object>> getParticipationStatus(@RequestParam Integer contestId, HttpSession session) {
+        Users user = currentUser(session);
+        return contestRepo.findById(contestId)
+                .map(contest -> ResponseEntity.ok(Map.<String, Object>of(
+                        "hasEnded", service.hasUserEndedContest(user, contest),
+                        "hasJoined", service.hasUserJoined(user, contest))))
+                .orElseGet(() -> ResponseEntity.ok(Map.of("hasEnded", false, "hasJoined", false)));
+    }
 
-        if (userOpt.isEmpty() || contestOpt.isEmpty()) {
-            // Return false if user/contest doesn't exist, as they can't have ended it
-            return ResponseEntity.ok(Map.of("hasEnded", false));
-        }
+    private Users currentUser(HttpSession session) {
+        return userRepo.findById(SessionUser.requireId(session))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Please log in first."));
+    }
 
-        boolean hasEnded = service.hasUserEndedContest(userOpt.get(), contestOpt.get());
-        return ResponseEntity.ok(Map.of("hasEnded", hasEnded));
+    private Contest contest(Integer contestId) {
+        return contestRepo.findById(contestId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Contest not found."));
     }
 }

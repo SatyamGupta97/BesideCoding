@@ -15,10 +15,6 @@ function Problems() {
         searchTerm: ''
     });
 
-    const [filterOptions, setFilterOptions] = useState({
-        subCategories: [],
-        companies: []
-    });
 
     const fetchProblems = useCallback(async () => {
         setLoading(true);
@@ -43,23 +39,6 @@ function Problems() {
         fetchProblems();
     }, [fetchProblems]);
     
-    useEffect(() => {
-        const fetchOptions = async () => {
-            try {
-                const [subCategoriesRes, companiesRes] = await Promise.all([
-                    axios.get(`${API_BASE_URL}api/problems/sub-categories`),
-                    axios.get(`${API_BASE_URL}api/problems/companies`)
-                ]);
-                setFilterOptions({
-                    subCategories: subCategoriesRes.data,
-                    companies: companiesRes.data
-                });
-            } catch (error) {
-                console.error('Failed to fetch filter options:', error);
-            }
-        };
-        fetchOptions();
-    }, []);
 
     const handleFilterChange = (e) => {
         const { name, value } = e.target;
@@ -158,6 +137,26 @@ function Problems() {
                             Contribute Problem
                         </button>
                     </div>
+                </div>
+
+                {/* Filters */}
+                <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-4 mb-6 flex flex-col sm:flex-row gap-3">
+                    <input
+                        name="searchTerm"
+                        value={filters.searchTerm}
+                        onChange={handleFilterChange}
+                        placeholder="Search by title..."
+                        className="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm"
+                    />
+                    <select
+                        name="category"
+                        value={filters.category}
+                        onChange={handleFilterChange}
+                        className="border border-gray-300 rounded-lg px-3 py-2 text-sm"
+                    >
+                        <option value="">All categories</option>
+                        {['Aptitude', 'OS', 'DBMS', 'OOPS', 'CN'].map((c) => <option key={c} value={c}>{c}</option>)}
+                    </select>
                 </div>
 
                 {/* Stats Cards */}
@@ -265,7 +264,7 @@ function Problems() {
                                     </tr>
                                 </thead>
                                 <tbody className="bg-white divide-y divide-gray-100">
-                                    {problems.map((problem, index) => (
+                                    {problems.map((problem) => (
                                         <tr key={problem.id} className="hover:bg-gradient-to-r hover:from-gray-50 hover:to-blue-50 transition-all duration-200 group">
                                             <td className="px-6 py-4 whitespace-nowrap">
                                                 <div className="flex items-center">

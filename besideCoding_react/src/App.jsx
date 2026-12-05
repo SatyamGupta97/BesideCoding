@@ -1,10 +1,6 @@
-import { useState } from 'react';
-import reactLogo from './assets/react.svg';
-import viteLogo from '/vite.svg';
 import './App.css';
-import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
+import { Routes, Route } from "react-router-dom";
 import './index.css';
-import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import LandingPage from "./pages/LandingPage";
 import SignUpPage from "./pages/SignUpPage";
@@ -32,7 +28,6 @@ import Reports from "./admin/Reports";
 import Contest from "./admin/Contest";
 import CreateContest from "./admin/CreateContest";
 import NewProblemForm from "./admin/NewProblemForm";
-import { API_BASE_URL } from './Constants';
 
 
 function App() {

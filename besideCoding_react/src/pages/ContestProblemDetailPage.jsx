@@ -3,7 +3,7 @@ import axios from "axios";
 import { useLocation, useParams, useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
-import { API_BASE_URL } from '../Constants';
+import { API_BASE_URL, parseServerDate } from '../Constants';
 
 // --- SVG Icons ---
 const ListIcon = () => (
@@ -58,7 +58,7 @@ const ContestProblemDetailPage = () => {
   useEffect(() => {
     if (!endTime) return;
     const interval = setInterval(() => {
-      const diff = new Date(endTime).getTime() - Date.now();
+      const diff = parseServerDate(endTime).getTime() - Date.now();
       if (diff <= 0) {
         clearInterval(interval);
         handleAutoSubmit(); // Call the actual submission logic
@@ -101,7 +101,6 @@ const ContestProblemDetailPage = () => {
 
     try {
       const params = new URLSearchParams();
-      params.append('userId', userId);
       params.append('contestId', contestId);
 
       // Call the backend endpoint to mark the user's participation as 'ended'
@@ -138,8 +137,7 @@ const ContestProblemDetailPage = () => {
 
     try {
       await axios.post(API_BASE_URL + "api/submit-contest", {
-        userId,
-        contestId,
+        contestId: Number(contestId),
         problemId: problem.id,
         answer
       }, { withCredentials: true });
@@ -158,7 +156,7 @@ const ContestProblemDetailPage = () => {
       }
     } catch (error) {
       console.error("Submission failed:", error);
-      toast.error("❌ Submission failed. Please try again.");
+      toast.error(`❌ ${error.response?.data?.message || "Submission failed. Please try again."}`);
     }
   };
 
@@ -275,11 +273,13 @@ const ContestProblemDetailPage = () => {
                   ))}
                 </div>
               ) : (
-                <textarea
-                  placeholder="Enter your answer here..."
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  placeholder="Enter your answer"
                   value={userAnswer}
                   onChange={(e) => setUserAnswer(e.target.value)}
-                  className="w-full h-full min-h-[200px] p-3 bg-[#1e1e1e] border border-neutral-600 rounded-lg text-sm resize-none focus:ring-1 focus:ring-yellow-500 focus:border-yellow-500 outline-none leading-relaxed"
+                  className="w-full p-3 bg-[#1e1e1e] border border-neutral-600 rounded-lg text-sm focus:ring-1 focus:ring-yellow-500 focus:border-yellow-500 outline-none"
                 />
               )}
             </div>

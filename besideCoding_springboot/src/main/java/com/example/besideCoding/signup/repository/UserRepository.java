@@ -11,18 +11,12 @@ import java.util.Optional;
 
 public interface UserRepository extends JpaRepository<Users, Integer> {
 
-    int countByEmail(String email);
+    boolean existsByEmailIgnoreCase(String email);
 
-    Users findByEmailAndPassword(String email, String password);
-
-    @Override
-    Optional<Users> findById(Integer id);
-
-    Optional<Users> findByEmail(String email);
+    Optional<Users> findFirstByEmailIgnoreCase(String email);
 
     @Modifying
     @Transactional
     @Query(value = "UPDATE users SET profile_pic = :imageUrl WHERE id = :userId", nativeQuery = true)
     void updateProfilePic(@Param("userId") Integer userId, @Param("imageUrl") String imageUrl);
 }
-

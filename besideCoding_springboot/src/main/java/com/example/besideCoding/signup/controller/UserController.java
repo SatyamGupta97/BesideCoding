@@ -1,154 +1,199 @@
 package com.example.besideCoding.signup.controller;
 
-import com.example.besideCoding.signup.dto.EditProfileRequestDTO;
-import com.example.besideCoding.signup.model.Users;
-import com.example.besideCoding.signup.service.UserService;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import jakarta.servlet.http.HttpSession;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
-import org.springframework.web.client.RestClient;
-import org.springframework.web.multipart.MultipartFile;
-
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
+
+import com.example.besideCoding.auth.SessionUser;
+import com.example.besideCoding.signup.dto.AdminUserDTO;
+import com.example.besideCoding.signup.dto.EditProfileRequestDTO;
+import com.example.besideCoding.signup.dto.SignupRequestDTO;
+import com.example.besideCoding.signup.model.Users;
+import com.example.besideCoding.signup.service.UserService;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpSession;
+import lombok.extern.slf4j.Slf4j;
 
 @RestController
 @RequestMapping("/api")
+@Slf4j
 public class UserController {
+
+    private static final ObjectMapper MAPPER = new ObjectMapper();
 
     private final UserService userService;
     private final RestClient restClient;
+    private final String googleClientId;
 
-    public UserController(UserService userService, RestClient restClient) {
+    public UserController(UserService userService, RestClient restClient,
+                          @Value("${google.client.id:}") String googleClientId) {
         this.userService = userService;
         this.restClient = restClient;
+        this.googleClientId = googleClientId;
     }
 
     @PostMapping("/signup")
-    public ResponseEntity<Map<String, Object>> signup(@RequestBody Users user, HttpSession session) {
-        if (userService.emailExists(user.getEmail())) {
-            return ResponseEntity.status(HttpStatus.CONFLICT)
-                    .body(Map.of("message", "Email already exists"));
-        }
-
-        Users savedUser = userService.createUser(user);
-        session.setAttribute("userId", savedUser.getId());
-
-        return ResponseEntity.ok(Map.of(
-                "message", "Signup successful",
-                "userId", savedUser.getId(),
-                "is_admin", savedUser.is_admin()
-        ));
-    }
-
-    @GetMapping("/admin/users")
-    public List<Users> getAllUsers() {
-        return userService.getAllUsers();
+    public ResponseEntity<Map<String, Object>> signup(@RequestBody SignupRequestDTO request, HttpServletRequest http) {
+        Users savedUser = userService.createUser(request);
+        SessionUser.signIn(http, savedUser);
+        return ResponseEntity.ok(loginResponse("Signup successful", savedUser));
     }
 
     @PostMapping("/signin")
-    public ResponseEntity<Map<String, Object>> signin(@RequestBody Map<String, String> request, HttpSession session) {
-        String email = request.get("email");
-        String password = request.get("password");
-
-        Users user = userService.signInUser(email, password);
-        if (user == null) {
+    public ResponseEntity<Map<String, Object>> signin(@RequestBody Map<String, String> request, HttpServletRequest http) {
+        Optional<Users> user = userService.signIn(request.get("email"), request.get("password"));
+        if (user.isEmpty()) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("message", "Invalid credentials"));
         }
-
-        session.setAttribute("userId", user.getId());
-
-        Map<String, Object> response = new HashMap<>();
-        response.put("message", "Login successful");
-        response.put("userId", user.getId());
-        response.put("is_admin", user.is_admin());
-
-        return ResponseEntity.ok(response);
+        if (user.get().getStatus() == Users.Status.banned) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "This account has been suspended."));
+        }
+        SessionUser.signIn(http, user.get());
+        return ResponseEntity.ok(loginResponse("Login successful", user.get()));
     }
 
+    /**
+     * Google sign-in with an OAuth access token. The token is checked with Google first: it must
+     * have been issued to this app's client id and carry a verified e-mail address. Without that
+     * check a token issued to any other app could be replayed here to log in as its owner.
+     */
     @PostMapping("/auth/google")
-    public ResponseEntity<Map<String, Object>> googleSignIn(@RequestBody Map<String, String> payload, HttpSession session) {
+    @SuppressWarnings("unchecked")
+    public ResponseEntity<Map<String, Object>> googleSignIn(@RequestBody Map<String, String> payload, HttpServletRequest http) {
         String accessToken = payload.get("access_token");
-
-        if (accessToken == null || accessToken.isEmpty()) {
+        if (accessToken == null || accessToken.isBlank()) {
             return ResponseEntity.badRequest().body(Map.of("message", "Google access token is missing."));
+        }
+        if (googleClientId == null || googleClientId.isBlank()) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body(Map.of("message", "Google sign-in is not configured on this server."));
         }
 
         try {
-            Map<String, Object> userInfo = restClient
-                    .get()
+            Map<String, Object> tokenInfo = restClient.get()
+                    .uri("https://oauth2.googleapis.com/tokeninfo?access_token={token}", accessToken)
+                    .retrieve()
+                    .body(Map.class);
+
+            if (tokenInfo == null
+                    || !(googleClientId.equals(tokenInfo.get("aud")) || googleClientId.equals(tokenInfo.get("azp")))) {
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("message", "Google token was not issued for this site."));
+            }
+            if (!"true".equals(String.valueOf(tokenInfo.get("email_verified")))) {
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("message", "Your Google e-mail address is not verified."));
+            }
+
+            Map<String, Object> userInfo = restClient.get()
                     .uri("https://www.googleapis.com/oauth2/v3/userinfo")
                     .headers(headers -> headers.setBearerAuth(accessToken))
                     .retrieve()
                     .body(Map.class);
 
-            if (userInfo == null) {
-                return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Map.of("message", "Failed to retrieve user info from Google."));
+            String email = (String) tokenInfo.get("email");
+            String name = userInfo == null ? null : (String) userInfo.get("name");
+            String picture = userInfo == null ? null : (String) userInfo.get("picture");
+
+            Users user = userService.findOrCreateGoogleUser(email, name, picture, (String) tokenInfo.get("sub"));
+            if (user.getStatus() == Users.Status.banned) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "This account has been suspended."));
             }
-
-            String email = (String) userInfo.get("email");
-            String name = (String) userInfo.get("name");
-            String pictureUrl = (String) userInfo.get("picture");
-
-            Users user = userService.findOrCreateGoogleUser(email, name, pictureUrl);
-            session.setAttribute("userId", user.getId());
-
-            Map<String, Object> response = new HashMap<>();
-            response.put("message", "Google Sign-In successful");
-            response.put("userId", user.getId());
-            response.put("is_admin", user.is_admin());
-
-            return ResponseEntity.ok(response);
-
+            SessionUser.signIn(http, user);
+            return ResponseEntity.ok(loginResponse("Google Sign-In successful", user));
         } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Map.of("message", "An internal error occurred during Google sign-in."));
+            log.warn("Google sign-in failed", e);
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("message", "Google sign-in failed."));
         }
     }
 
     @GetMapping("/session-user")
     public ResponseEntity<Map<String, Object>> getSessionUser(HttpSession session) {
-        Object userId = session.getAttribute("userId");
-        if (userId == null) {
-            session.setAttribute("init", "done");
+        Optional<Users> user = SessionUser.id(session).flatMap(userService::findById);
+        if (user.isEmpty()) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
-        return ResponseEntity.ok(Map.of("userId", userId));
+        Map<String, Object> body = new HashMap<>();
+        body.put("userId", user.get().getId());
+        body.put("name", user.get().getName());
+        body.put("is_admin", user.get().is_admin());
+        return ResponseEntity.ok(body);
     }
 
     @PostMapping("/profile/edit")
     public ResponseEntity<String> updateProfileMultipart(
             @RequestParam("data") String data,
             @RequestParam(value = "image", required = false) MultipartFile imageFile,
-            HttpSession session
-    ) {
-        Object userIdAttribute = session.getAttribute("userId");
-        if (userIdAttribute == null) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("User not logged in");
-        }
+            HttpSession session) {
 
-        Integer userId = ((Number) userIdAttribute).intValue();
-
+        int userId = SessionUser.requireId(session);
         try {
-            ObjectMapper objectMapper = new ObjectMapper();
-            EditProfileRequestDTO dto = objectMapper.readValue(data, EditProfileRequestDTO.class);
+            EditProfileRequestDTO dto = MAPPER.readValue(data, EditProfileRequestDTO.class);
             userService.updateProfile(userId, dto);
 
             if (imageFile != null && !imageFile.isEmpty()) {
-                String imageUrl = userService.uploadImageToCloudinary(imageFile);
-                userService.updateProfilePicture(userId, imageUrl);
+                userService.updateProfilePicture(userId, userService.uploadImageToCloudinary(imageFile));
             }
             return ResponseEntity.ok("Profile updated successfully");
+        } catch (ResponseStatusException e) {
+            return ResponseEntity.status(e.getStatusCode()).body(e.getReason());
         } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("Failed to update profile: " + e.getMessage());
+            log.warn("Profile update failed for user {}", userId, e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("Failed to update profile.");
         }
     }
 
     @PostMapping("/logout")
-    public ResponseEntity<String> logout(HttpSession session) {
-        session.invalidate();
+    public ResponseEntity<String> logout(HttpServletRequest http) {
+        HttpSession session = http.getSession(false);
+        if (session != null) {
+            session.invalidate();
+        }
         return ResponseEntity.ok("Logged out");
+    }
+
+    // ---- Admin (path is restricted to ROLE_ADMIN in SecurityConfig) ----
+
+    @GetMapping("/admin/users")
+    public List<AdminUserDTO> getAllUsers() {
+        return userService.getAllUsers().stream().map(AdminUserDTO::from).toList();
+    }
+
+    @PutMapping("/admin/users/{id}/status")
+    public AdminUserDTO setUserStatus(@PathVariable int id, @RequestBody Map<String, String> body, HttpSession session) {
+        Users.Status status;
+        try {
+            status = Users.Status.valueOf(String.valueOf(body.get("status")));
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Status must be active, inactive or banned.");
+        }
+        if (id == SessionUser.requireId(session) && status == Users.Status.banned) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "You cannot ban your own account.");
+        }
+        return AdminUserDTO.from(userService.setStatus(id, status));
+    }
+
+    private static Map<String, Object> loginResponse(String message, Users user) {
+        Map<String, Object> response = new HashMap<>();
+        response.put("message", message);
+        response.put("userId", user.getId());
+        response.put("is_admin", user.is_admin());
+        return response;
     }
 }
