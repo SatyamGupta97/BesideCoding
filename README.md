@@ -190,6 +190,7 @@ All settings are Spring properties; each one can also be set as an environment v
 | `assistant.model` | `gpt-4o-mini` | Chat model (must support tool calling for the agent) |
 | `assistant.max-tokens` | `700` | Response cap; raise it (e.g. 4000) for reasoning models like Qwen3 |
 | `assistant.requests-per-hour` | `30` | Per-user limit (in memory, per process) |
+| `assistant.stream-timeout-seconds` | `180` | Longest one answer may take before the user gets a "took too long" error; raise it for slow local models |
 | `assistant.agent.enabled` | `true` | Allow tool calling |
 | `assistant.agent.max-tool-rounds` | `3` | Tool rounds before the model must answer |
 | `assistant.retrieval.mode` | `hybrid` | `hybrid`, `dense` or `lexical` |

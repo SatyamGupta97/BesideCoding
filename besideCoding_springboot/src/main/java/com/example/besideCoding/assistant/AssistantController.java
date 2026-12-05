@@ -24,8 +24,6 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class AssistantController {
 
-    private static final long STREAM_TIMEOUT_MS = 180_000L;
-
     private final AssistantService assistantService;
     private final AssistantProperties properties;
     private final HybridRetriever retriever;
@@ -41,7 +39,8 @@ public class AssistantController {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
 
-        SseEmitter emitter = new SseEmitter(STREAM_TIMEOUT_MS);
+        // A little longer than the service's own deadline, which reports the timeout to the user.
+        SseEmitter emitter = new SseEmitter((properties.getStreamTimeoutSeconds() + 15) * 1000L);
         assistantService.stream(request, userId, emitter);
         return ResponseEntity.ok(emitter);
     }
