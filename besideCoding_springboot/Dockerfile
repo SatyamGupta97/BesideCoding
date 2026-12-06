@@ -15,5 +15,8 @@ WORKDIR /app
 COPY --from=build --chown=app:app /app/target/besideCoding-0.0.1-SNAPSHOT.jar app.jar
 USER app
 EXPOSE 8080
-# Size the heap from the container's memory limit instead of the host's.
-ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "-jar", "app.jar"]
+# JVM flags, overridable per host (e.g. JAVA_OPTS on Render's 512 MB free instance).
+# The heap is sized from the container's memory limit instead of the host's.
+ENV JAVA_OPTS="-XX:MaxRAMPercentage=75"
+# exec makes java PID 1, so it receives the stop signal directly and shuts down cleanly.
+ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -jar app.jar"]
