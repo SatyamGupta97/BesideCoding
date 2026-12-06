@@ -308,15 +308,16 @@ cd besideCoding_react && npm run build && npm run lint
 
 ## Load testing
 
-The contest submission API was load-tested with Apache JMeter (details and reproduction in
-[`loadtest/`](loadtest/README.md)). All runs were on one laptop, with JMeter, the API and PostgreSQL
+The contest submission API was load-tested with Apache JMeter. The published report has a dashboard
+per run: https://satyamgupta97.github.io/Testing-Report/. Method and reproduction steps are in
+[`loadtest/`](loadtest/README.md). All runs were on one laptop, with JMeter, the API and PostgreSQL
 together and default API settings.
 
 - **5,000 concurrent users** (realistic contest, one submission every 20–40 s each): **p95 5 ms**,
   p99 8 ms, 0 errors.
-- **Stress (no pauses):** throughput peaks at about **9,000–10,000 submissions/s**. p95 stays under
-  500 ms up to 2,500 back-to-back users (313 ms); at 5,000 back-to-back users it is 713 ms.
-- **Every write was verified:** 3.6 million submissions, 0 lost or misapplied.
+- **Stress (no pauses):** throughput peaks at about **8,400–10,100 submissions/s**. p95 stays under
+  500 ms up to 2,500 back-to-back users (347 ms); at 5,000 back-to-back users it is 749 ms.
+- **Every write was verified:** 3.45 million submissions, 0 lost or misapplied.
 
 ## Deployment
 
