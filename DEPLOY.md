@@ -29,18 +29,24 @@ memory-friendly Dockerfile) must be merged first.
      them close makes every request faster.
 2. On the project dashboard, click **Connect**.
    - Turn **Connection pooling off** to get the direct connection.
-   - Note the **host** (like `ep-xxxx.region.aws.neon.tech`), the **database** (usually `neondb`),
-     the **user** and the **password**.
-   - Keep the password private. Don't paste it into chats or commit it.
+   - Copy the connection string. It looks like
+     `postgresql://<user>:<password>@ep-xxxx.region.aws.neon.tech/neondb?sslmode=require`.
+     The backend takes it as is, through one `DATABASE_URL` variable.
+   - Keep it private, because it contains the password. Don't paste it into chats or commit it.
 3. Open **SQL Editor** in the left menu.
    - Paste the whole of [`besideCoding_springboot/db/schema.sql`](besideCoding_springboot/db/schema.sql)
      and click **Run**. This creates the tables.
    - Then paste [`besideCoding_springboot/db/sample-problems.sql`](besideCoding_springboot/db/sample-problems.sql)
      and click **Run**. This adds 15 sample questions.
-4. Build your JDBC URL, which the backend needs, from the host and database:
+4. (Optional) Run the backend on your laptop against Neon. From the repo root, `npx neon@latest init`
+   links the project and writes `DATABASE_URL` and `DATABASE_URL_UNPOOLED` into `.env.local`,
+   which git ignores. Then:
    ```
-   jdbc:postgresql://<host>/<database>?sslmode=require
+   set -a; . ./.env.local; set +a
+   cd besideCoding_springboot && SERVER_SERVLET_SESSION_COOKIE_SECURE=false ./mvnw spring-boot:run
    ```
+   This uses the `production` branch, the same data as the live site. For a throwaway copy, run
+   `npx neon@latest checkout dev --create` first.
 
 ## Step 2. Deploy the backend (Render)
 
@@ -60,9 +66,7 @@ memory-friendly Dockerfile) must be merged first.
 3. Open **Environment**. Delete any old variables from the previous setup, then add:
    | Key | Value |
    | --- | --- |
-   | `SPRING_DATASOURCE_URL` | the JDBC URL from Step 1.4 |
-   | `SPRING_DATASOURCE_USERNAME` | Neon user |
-   | `SPRING_DATASOURCE_PASSWORD` | Neon password |
+   | `DATABASE_URL` | the Neon connection string from Step 1.2 (pooling off) |
    | `APP_CORS_ALLOWED_ORIGINS` | `https://beside-coding.vercel.app` |
    | `SERVER_SERVLET_SESSION_COOKIE_SAME_SITE` | `lax` |
    | `JAVA_OPTS` | `-XX:MaxRAMPercentage=60 -XX:+UseSerialGC` |
@@ -109,7 +113,7 @@ address, change the `destination` in `besideCoding_react/vercel.json` to match a
 | Symptom | Likely cause and fix |
 | --- | --- |
 | First request takes about 1 minute | Render's free backend was asleep; that's normal. Later requests are fast |
-| Render deploy fails, logs mention the datasource or `Connection refused` | Recheck the three `SPRING_DATASOURCE_*` values; the URL must start with `jdbc:postgresql://` and end with `?sslmode=require` |
+| Render deploy fails, logs mention the datasource or `Connection refused` | Recheck `DATABASE_URL`: it must start with `postgresql://`, contain the user and password, and end with `?sslmode=require`. If `SPRING_DATASOURCE_URL` is also set, it wins, so delete it |
 | Render logs show `OutOfMemoryError`, or the service keeps restarting | Make sure `JAVA_OPTS` is set exactly as above |
 | Site loads but every action fails with 403 "Origin not allowed" | `APP_CORS_ALLOWED_ORIGINS` must exactly match the address in the browser bar, with `https://` and no trailing slash. Preview deployments use other addresses, so test on the production one |
 | Login works on desktop Chrome but not iPhone | `VITE_API_BASE_URL` isn't `/`, so the site calls Render directly. Fix it and redeploy without build cache |
