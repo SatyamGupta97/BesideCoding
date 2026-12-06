@@ -1,28 +1,32 @@
 # Load test: contest submissions
 
 Can the contest submission API (`POST /api/submit-contest`) handle **5,000 concurrent users with
-sub-500 ms responses**? Tested on 2026-12-06 with Apache JMeter. Raw numbers are in
-[`results/2026-12-06-summary.json`](results/2026-12-06-summary.json).
+sub-500 ms responses**? Tested on 2026-12-06 with Apache JMeter.
+
+- **Published report, with a JMeter dashboard per run:** https://satyamgupta97.github.io/Testing-Report/
+- **Raw numbers:** [`results/2026-12-06-summary.json`](results/2026-12-06-summary.json)
 
 ## Result
 
 | Test | Users | Submissions/s | p50 | p95 | p99 | Max | < 500 ms | Errors | Writes verified |
 |---|---|---|---|---|---|---|---|---|---|
-| **A: realistic contest** | **5,000** | 166 | 3 ms | **5 ms** | 8 ms | 25 ms | 100% | **0** | 18,222 / 18,222 |
-| B: stress | 500 | 10,141 | 48 ms | 80 ms | 103 ms | 217 ms | 100% | 0 | 2,000 / 2,000 |
-| B: stress | 1,000 | 9,252 | 105 ms | 142 ms | 164 ms | 288 ms | 100% | 0 | 4,000 / 4,000 |
-| B: stress | 2,500 | 9,022 | 272 ms | 313 ms | 337 ms | 464 ms | 100% | 0 | 10,000 / 10,000 |
-| B: stress | 5,000 | 7,644 | 642 ms | 713 ms | 756 ms | 942 ms | 1.7% | 0 | 20,000 / 20,000 |
+| **A: realistic contest** | **5,000** | 167 | 3 ms | **5 ms** | 8 ms | 31 ms | 100% | **0** | 18,273 / 18,273 |
+| B: stress | 500 | 10,141 | 47 ms | 81 ms | 102 ms | 225 ms | 100% | 0 | 2,000 / 2,000 |
+| B: stress | 1,000 | 9,055 | 108 ms | 146 ms | 170 ms | 312 ms | 100% | 0 | 4,000 / 4,000 |
+| B: stress | 2,500 | 8,390 | 292 ms | 347 ms | 375 ms | 586 ms | >99.99% | 0 | 10,000 / 10,000 |
+| B: stress | 5,000 | 7,252 | 674 ms | 749 ms | 794 ms | 1,006 ms | 1.9% | 0 | 20,000 / 20,000 |
 
-**3.6 million submissions in total, zero errors, zero lost or misapplied writes.**
+**3.45 million submissions in total, zero errors, zero lost or misapplied writes.** The tests were run
+twice. The table shows the second run, which is the one published; the first run was within about 10%
+on every stress metric and identical for Test A.
 
 - **Realistic load (Test A): passes with a wide margin.** 5,000 logged-in users each submit every
   20–40 s, which is what a busy contest looks like. p95 is 5 ms and the API used about a quarter of
   one CPU core.
-- **Stress (Test B): throughput peaks at about 9,000–10,000 submissions/s.** p95 stays under 500 ms
-  up to 2,500 users submitting back-to-back with no pause. At 5,000 back-to-back users, p95 is 713 ms.
-  That is queueing, not failure: the response time matches users ÷ throughput (5,000 ÷ 7,644 ≈
-  654 ms, Little's law).
+- **Stress (Test B): throughput peaks at about 8,400–10,100 submissions/s.** p95 stays under 500 ms
+  up to 2,500 users submitting back-to-back with no pause (347 ms). At 5,000 back-to-back users, p95
+  is 749 ms. That is queueing, not failure: the response time matches users ÷ throughput (5,000 ÷
+  7,252 ≈ 690 ms, Little's law).
 
 ## What was tested
 
@@ -49,8 +53,9 @@ sub-500 ms responses**? Tested on 2026-12-06 with Apache JMeter. Raw numbers are
   connections. No tuning was applied.
 - **JMeter:** run as **two processes of 2,500 users** for the 5,000-user runs. macOS caps a process
   at 4,096 threads and JMeter uses one thread per user; a single process stalled at 4,062 users.
-- **Logins aren't load-tested here.** BCrypt is slow by design: 5,000 logins took 199 s (about 25/s)
-  on this machine. A real contest-start login storm would hit this limit before submissions do.
+- **Logins aren't load-tested here.** BCrypt is slow by design. 5,000 logins took 40 s in one run and
+  199 s in another (about 25–125 logins/s) on this machine. A real contest-start login storm would hit
+  this limit before submissions do.
 
 ## Reproduce
 
