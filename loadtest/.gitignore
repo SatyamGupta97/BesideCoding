@@ -1,0 +1,6 @@
+loadtest.properties
+sessions.csv
+*.jtl
+db.csv
+report/
+__pycache__/
