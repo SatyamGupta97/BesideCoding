@@ -223,6 +223,34 @@ mode (`lexical` until the dense index is built), the vector store and the enable
 
 ## Getting started
 
+### Quick start with Docker (whole app)
+
+```bash
+docker compose up --build      # PostgreSQL + API + React client
+# open http://localhost:5173  (API on http://localhost:8080)
+```
+
+`docker-compose.yml` runs three containers:
+
+| Service | Image | Port | Notes |
+| --- | --- | --- | --- |
+| `db` | `postgres:16-alpine` | internal | Initialised from `db/schema.sql`; data kept in a named volume |
+| `api` | `besideCoding_springboot/Dockerfile` | 8080 | Starts after the database passes its health check |
+| `web` | `besideCoding_react/Dockerfile` | 5173 | Static build served by nginx |
+
+- **API image:** a multi-stage build (Maven, then a slim `eclipse-temurin:17-jre` runtime) that runs
+  as a non-root `app` user. Dependencies are cached in their own layer, so code-only rebuilds take
+  seconds.
+- **Client image:** a multi-stage build (Node builds the Vite site, then non-root nginx serves it).
+  - Routes such as `/problems` fall back to `index.html`.
+  - Hashed assets are cached for a year, and security headers are set.
+  - The API address is baked in at build time with `VITE_API_BASE_URL` (default `http://localhost:8080`).
+- **Settings:** override them in a `.env` file (see `.env.example`). The built-in defaults are local
+  placeholders, not secrets.
+- **Stopping:** `docker compose down` stops everything; add `-v` to also delete the database.
+
+To run without Docker, follow these steps.
+
 ### Prerequisites
 
 JDK 17+, Node.js 18+, PostgreSQL 13+.
@@ -308,22 +336,25 @@ cd besideCoding_react && npm run build && npm run lint
 
 ## Load testing
 
-The contest submission API was load-tested with Apache JMeter (details and reproduction in
-[`loadtest/`](loadtest/README.md)). All runs were on one laptop, with JMeter, the API and PostgreSQL
+The contest submission API was load-tested with Apache JMeter. The published report has a dashboard
+per run: https://satyamgupta97.github.io/Testing-Report/. Method and reproduction steps are in
+[`loadtest/`](loadtest/README.md). All runs were on one laptop, with JMeter, the API and PostgreSQL
 together and default API settings.
 
 - **5,000 concurrent users** (realistic contest, one submission every 20–40 s each): **p95 5 ms**,
   p99 8 ms, 0 errors.
-- **Stress (no pauses):** throughput peaks at about **9,000–10,000 submissions/s**. p95 stays under
-  500 ms up to 2,500 back-to-back users (313 ms); at 5,000 back-to-back users it is 713 ms.
-- **Every write was verified:** 3.6 million submissions, 0 lost or misapplied.
+- **Stress (no pauses):** throughput peaks at about **8,400–10,100 submissions/s**. p95 stays under
+  500 ms up to 2,500 back-to-back users (347 ms); at 5,000 back-to-back users it is 749 ms.
+- **Every write was verified:** 3.45 million submissions, 0 lost or misapplied.
 
 ## Deployment
 
 - **API**: `besideCoding_springboot/Dockerfile` (Maven build stage, `eclipse-temurin:17-jre`
-  runtime) runs on port 8080. Provide the environment variables from `.env.example`.
-- **Client**: `npm run build` and host `dist/` (e.g. Vercel) with `VITE_API_BASE_URL` set at
-  build time. Add the client's origin to `APP_CORS_ALLOWED_ORIGINS`.
+  runtime, non-root user, heap sized to the container's memory) runs on port 8080. Provide the
+  environment variables from `.env.example`.
+- **Client**: `npm run build` and host `dist/` (e.g. Vercel), or run the
+  `besideCoding_react/Dockerfile` image (nginx on port 8080). Either way, set `VITE_API_BASE_URL`
+  at build time and add the client's origin to `APP_CORS_ALLOWED_ORIGINS`.
 - **Cookies**: cross-site sessions need `SameSite=None; Secure`, so serve both over HTTPS.
 - **ChromaDB** (optional): run it next to the API and set
   `ASSISTANT_RETRIEVAL_VECTOR_STORE=chroma`. The help index is upserted at every start.
