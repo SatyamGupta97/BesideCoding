@@ -349,9 +349,16 @@ together and default API settings.
 
 ## Deployment
 
+**Step-by-step guide for the free stack (Neon + Render + Vercel): [DEPLOY.md](DEPLOY.md).**
+
 - **API**: `besideCoding_springboot/Dockerfile` (Maven build stage, `eclipse-temurin:17-jre`
   runtime, non-root user, heap sized to the container's memory) runs on port 8080. Provide the
-  environment variables from `.env.example`.
+  environment variables from `.env.example`. JVM flags can be overridden with `JAVA_OPTS`. The
+  API was tested under a 512 MB limit: about 320 MB idle and 350 MB under load.
+- **Sample data**: `besideCoding_springboot/db/sample-problems.sql` adds 15 OA-style questions to a
+  fresh database. It is safe to re-run.
+- **Proxy**: `besideCoding_react/vercel.json` proxies `/api/*` to the Render backend and sends client
+  routes to `index.html`. Build the client with `VITE_API_BASE_URL=/` so the browser stays on one site.
 - **Client**: `npm run build` and host `dist/` (e.g. Vercel), or run the
   `besideCoding_react/Dockerfile` image (nginx on port 8080). Either way, set `VITE_API_BASE_URL`
   at build time and add the client's origin to `APP_CORS_ALLOWED_ORIGINS`.
