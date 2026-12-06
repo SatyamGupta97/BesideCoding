@@ -1,6 +1,6 @@
-# Local stack: PostgreSQL (initialised from db/schema.sql) + the besideCoding API.
+# Local stack: PostgreSQL (initialised from db/schema.sql) + the besideCoding API + the React client.
 #
-#   docker compose up --build        # then: curl http://localhost:8080/health
+#   docker compose up --build        # then open http://localhost:5173 (API: http://localhost:8080)
 #   docker compose down              # stop (add -v to also delete the database volume)
 #
 # For local use only. The defaults below are placeholders, not secrets; override any of them in a
@@ -47,6 +47,17 @@ services:
       ASSISTANT_API_KEY: ${ASSISTANT_API_KEY:-}
       ASSISTANT_BASE_URL: ${ASSISTANT_BASE_URL:-https://api.openai.com/v1}
       ASSISTANT_MODEL: ${ASSISTANT_MODEL:-gpt-4o-mini}
+
+  web:
+    build:
+      context: ./besideCoding_react
+      args:
+        # The browser calls the API directly, so this is the API's address as seen from the browser.
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:8080}
+    depends_on:
+      - api
+    ports:
+      - "5173:8080"   # nginx inside the container listens on 8080 (non-root)
 
 volumes:
   db-data:
