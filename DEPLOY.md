@@ -67,7 +67,7 @@ memory-friendly Dockerfile) must be merged first.
    | Key | Value |
    | --- | --- |
    | `DATABASE_URL` | the Neon connection string from Step 1.2 (pooling off) |
-   | `APP_CORS_ALLOWED_ORIGINS` | `https://beside-coding.vercel.app` |
+   | `APP_CORS_ALLOWED_ORIGINS` | `https://beside-coding-pi.vercel.app` |
    | `SERVER_SERVLET_SESSION_COOKIE_SAME_SITE` | `lax` |
    | `JAVA_OPTS` | `-XX:MaxRAMPercentage=60 -XX:+UseSerialGC` |
    | `PORT` | `8080` |
@@ -79,7 +79,7 @@ memory-friendly Dockerfile) must be merged first.
 4. Click **Manual Deploy**, then **Deploy latest commit**.
    - The first build takes a few minutes.
    - In **Logs**, wait for `Started BesideCodingApplication`.
-5. Check it: open `https://besidecoding.onrender.com/health`. It should show `{"status":"UP"}`.
+5. Check it: open `https://besidecoding-xnbz.onrender.com/health`. It should show `{"status":"UP"}`.
 
 **If the old service is gone,** click **New → Web Service**, connect the GitHub repo and use the same
 settings, with the name `besidecoding` and the Free instance type. If Render gives it a different
@@ -87,7 +87,7 @@ address, change the `destination` in `besideCoding_react/vercel.json` to match a
 
 ## Step 3. Deploy the frontend (Vercel)
 
-1. On [vercel.com](https://vercel.com), open the project that serves `beside-coding.vercel.app`. If
+1. On [vercel.com](https://vercel.com), open the project that serves `beside-coding-pi.vercel.app`. If
    there isn't one, click **Add New → Project** and import the GitHub repo.
 2. In **Settings → General**:
    - **Root Directory:** `besideCoding_react`.
@@ -100,7 +100,7 @@ address, change the `destination` in `besideCoding_react/vercel.json` to match a
 
 ## Step 4. Check the live site
 
-1. Open https://beside-coding.vercel.app. If the backend was asleep, the first load can take about a minute.
+1. Open https://beside-coding-pi.vercel.app. If the backend was asleep, the first load can take about a minute.
 2. Sign up, sign in with your username, open **Problems** and answer a question.
 3. **Make yourself an admin:** in Neon's SQL Editor, run
    ```sql
