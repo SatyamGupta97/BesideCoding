@@ -1,0 +1,52 @@
+# Local stack: PostgreSQL (initialised from db/schema.sql) + the besideCoding API.
+#
+#   docker compose up --build        # then: curl http://localhost:8080/health
+#   docker compose down              # stop (add -v to also delete the database volume)
+#
+# For local use only. The defaults below are placeholders, not secrets; override any of them in a
+# .env file next to this one (see .env.example). Production uses real environment variables.
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: besidecoding
+      POSTGRES_USER: ${DB_USER:-besidecoding}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-change-me-locally}
+    volumes:
+      - ./besideCoding_springboot/db/schema.sql:/docker-entrypoint-initdb.d/schema.sql:ro
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d besidecoding"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build: ./besideCoding_springboot
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # lets the API reach Ollama etc. on the host
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/besidecoding
+      SPRING_DATASOURCE_USERNAME: ${DB_USER:-besidecoding}
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:-change-me-locally}
+      # Plain HTTP locally, so the session cookie cannot be Secure; the client runs on localhost too.
+      SERVER_SERVLET_SESSION_COOKIE_SECURE: "false"
+      SERVER_SERVLET_SESSION_COOKIE_SAME_SITE: lax
+      APP_CORS_ALLOWED_ORIGINS: ${APP_CORS_ALLOWED_ORIGINS:-http://localhost:5173}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME:-}
+      CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY:-}
+      CLOUDINARY_API_SECRET: ${CLOUDINARY_API_SECRET:-}
+      # Assistant: an OpenAI key, or point at Ollama on the host:
+      #   ASSISTANT_BASE_URL=http://host.docker.internal:11434/v1  ASSISTANT_MODEL=qwen3:4b
+      ASSISTANT_API_KEY: ${ASSISTANT_API_KEY:-}
+      ASSISTANT_BASE_URL: ${ASSISTANT_BASE_URL:-https://api.openai.com/v1}
+      ASSISTANT_MODEL: ${ASSISTANT_MODEL:-gpt-4o-mini}
+
+volumes:
+  db-data:

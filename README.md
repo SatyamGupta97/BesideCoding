@@ -223,6 +223,25 @@ mode (`lexical` until the dense index is built), the vector store and the enable
 
 ## Getting started
 
+### Quick start with Docker (API + database)
+
+```bash
+docker compose up --build      # PostgreSQL (schema loaded from db/schema.sql) + the API
+curl http://localhost:8080/health
+```
+
+- **What it starts:** `docker-compose.yml` runs PostgreSQL 16 and the API image built from
+  `besideCoding_springboot/Dockerfile`. The API waits until the database passes its health check.
+- **Settings:** override them in a `.env` file (see `.env.example`). The built-in defaults are local
+  placeholders, not secrets.
+- **The image:** a multi-stage build (Maven, then a slim `eclipse-temurin:17-jre` runtime). It runs
+  as a non-root `app` user, and dependencies are cached in their own layer, so code-only rebuilds take
+  seconds.
+- **Then:** run the client (step 3 below) against `http://localhost:8080`. `docker compose down`
+  stops everything; add `-v` to also delete the database.
+
+To run without Docker, follow these steps.
+
 ### Prerequisites
 
 JDK 17+, Node.js 18+, PostgreSQL 13+.
@@ -322,7 +341,8 @@ together and default API settings.
 ## Deployment
 
 - **API**: `besideCoding_springboot/Dockerfile` (Maven build stage, `eclipse-temurin:17-jre`
-  runtime) runs on port 8080. Provide the environment variables from `.env.example`.
+  runtime, non-root user, heap sized to the container's memory) runs on port 8080. Provide the
+  environment variables from `.env.example`.
 - **Client**: `npm run build` and host `dist/` (e.g. Vercel) with `VITE_API_BASE_URL` set at
   build time. Add the client's origin to `APP_CORS_ALLOWED_ORIGINS`.
 - **Cookies**: cross-site sessions need `SameSite=None; Secure`, so serve both over HTTPS.
