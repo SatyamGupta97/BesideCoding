@@ -1,0 +1,8 @@
+# Built inside the image; never copy local builds, installs or env files.
+node_modules/
+dist/
+.env
+.env.*
+*.log
+.vscode/
+.idea/

@@ -223,22 +223,31 @@ mode (`lexical` until the dense index is built), the vector store and the enable
 
 ## Getting started
 
-### Quick start with Docker (API + database)
+### Quick start with Docker (whole app)
 
 ```bash
-docker compose up --build      # PostgreSQL (schema loaded from db/schema.sql) + the API
-curl http://localhost:8080/health
+docker compose up --build      # PostgreSQL + API + React client
+# open http://localhost:5173  (API on http://localhost:8080)
 ```
 
-- **What it starts:** `docker-compose.yml` runs PostgreSQL 16 and the API image built from
-  `besideCoding_springboot/Dockerfile`. The API waits until the database passes its health check.
+`docker-compose.yml` runs three containers:
+
+| Service | Image | Port | Notes |
+| --- | --- | --- | --- |
+| `db` | `postgres:16-alpine` | internal | Initialised from `db/schema.sql`; data kept in a named volume |
+| `api` | `besideCoding_springboot/Dockerfile` | 8080 | Starts after the database passes its health check |
+| `web` | `besideCoding_react/Dockerfile` | 5173 | Static build served by nginx |
+
+- **API image:** a multi-stage build (Maven, then a slim `eclipse-temurin:17-jre` runtime) that runs
+  as a non-root `app` user. Dependencies are cached in their own layer, so code-only rebuilds take
+  seconds.
+- **Client image:** a multi-stage build (Node builds the Vite site, then non-root nginx serves it).
+  - Routes such as `/problems` fall back to `index.html`.
+  - Hashed assets are cached for a year, and security headers are set.
+  - The API address is baked in at build time with `VITE_API_BASE_URL` (default `http://localhost:8080`).
 - **Settings:** override them in a `.env` file (see `.env.example`). The built-in defaults are local
   placeholders, not secrets.
-- **The image:** a multi-stage build (Maven, then a slim `eclipse-temurin:17-jre` runtime). It runs
-  as a non-root `app` user, and dependencies are cached in their own layer, so code-only rebuilds take
-  seconds.
-- **Then:** run the client (step 3 below) against `http://localhost:8080`. `docker compose down`
-  stops everything; add `-v` to also delete the database.
+- **Stopping:** `docker compose down` stops everything; add `-v` to also delete the database.
 
 To run without Docker, follow these steps.
 
@@ -343,8 +352,9 @@ together and default API settings.
 - **API**: `besideCoding_springboot/Dockerfile` (Maven build stage, `eclipse-temurin:17-jre`
   runtime, non-root user, heap sized to the container's memory) runs on port 8080. Provide the
   environment variables from `.env.example`.
-- **Client**: `npm run build` and host `dist/` (e.g. Vercel) with `VITE_API_BASE_URL` set at
-  build time. Add the client's origin to `APP_CORS_ALLOWED_ORIGINS`.
+- **Client**: `npm run build` and host `dist/` (e.g. Vercel), or run the
+  `besideCoding_react/Dockerfile` image (nginx on port 8080). Either way, set `VITE_API_BASE_URL`
+  at build time and add the client's origin to `APP_CORS_ALLOWED_ORIGINS`.
 - **Cookies**: cross-site sessions need `SameSite=None; Secure`, so serve both over HTTPS.
 - **ChromaDB** (optional): run it next to the API and set
   `ASSISTANT_RETRIEVAL_VECTOR_STORE=chroma`. The help index is upserted at every start.
