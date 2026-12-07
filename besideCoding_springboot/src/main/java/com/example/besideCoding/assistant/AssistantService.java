@@ -1,6 +1,7 @@
 package com.example.besideCoding.assistant;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -44,6 +45,15 @@ public class AssistantService {
                     + "pseudocode|complexity|optimis|optimiz|edge case|test case|dry run|"
                     + "formula|shortcut|trick|eliminate|rule out|correct option|right option|which option|"
                     + "how do i (solve|approach|start)|help me (solve|with the problem))\\b");
+
+    static final String PAUSED_DURING_CONTEST =
+            "Ask Beside is paused while you're taking part in a live contest. It'll be back when the contest ends.";
+    static final String LIVE_CONTEST_QUESTION =
+            "That looks like a question from a contest that's running right now, so I can't help with it "
+                    + "until the contest ends.";
+    static final String LOCKED_PROBLEM =
+            "This problem is part of a live contest, so I can only answer questions about the website "
+                    + "right now. Ask me again once the contest ends.";
 
     private static final int MAX_MESSAGE_CHARS = 4000;
     private static final ObjectMapper JSON = new ObjectMapper();
@@ -115,24 +125,30 @@ public class AssistantService {
                 fail(emitter, "Ask Beside is not configured on this server yet.");
                 return;
             }
+            // Contest guards run before the rate limit and before any model call: a refusal costs
+            // nothing, and a model that is never called cannot be talked into answering.
+            if (contestLockService.isUserInLiveContest(userId)) {
+                block(emitter, PAUSED_DURING_CONTEST);
+                return;
+            }
+            if (contestLockService.mentionsLiveContestProblem(userTexts(request, question))) {
+                block(emitter, LIVE_CONTEST_QUESTION);
+                return;
+            }
             if (!rateLimiter.tryAcquire(userId, properties.getRequestsPerHour())) {
                 fail(emitter, "You have reached the Ask Beside limit for this hour. Please try again later.");
                 return;
             }
 
             Optional<ProblemContext> problem = problemContextService.load(request.problemId());
-            boolean problemLocked = problem.map(context -> contestLockService.isProblemLocked(context.id())).orElse(false);
-            boolean locked = problemLocked || contestLockService.isUserInLiveContest(userId);
+            // The user is not in a live contest (checked above), so only the open problem can be locked:
+            // someone outside the contest viewing one of its problems.
+            boolean locked = problem.map(context -> contestLockService.isProblemLocked(context.id())).orElse(false);
 
             // Belt and braces: refuse problem help during a live contest without spending a
             // model call, even though the prompt also carries the restriction.
             if (locked && HINT_REQUEST.matcher(question).find()) {
-                send(emitter, "blocked", Map.of(
-                        "message",
-                        "This problem is part of a live contest, so I can only answer questions "
-                                + "about the website right now. Ask me again once the contest ends.",
-                        "locked", true));
-                complete(emitter);
+                block(emitter, LOCKED_PROBLEM);
                 return;
             }
 
@@ -161,6 +177,28 @@ public class AssistantService {
             log.warn("Assistant turn failed", ex);
             fail(emitter, "Something went wrong while answering. Please try again.");
         }
+    }
+
+    /** Refuses the turn with a "blocked" event, which the panel shows as a notice, not an error. */
+    private static void block(SseEmitter emitter, String message) throws IOException {
+        send(emitter, "blocked", Map.of("message", message, "locked", true));
+        complete(emitter);
+    }
+
+    /**
+     * The new message plus everything the user said earlier in this chat. The history is checked
+     * too, so pasting a statement in one message and asking "solve the above" in the next fails.
+     */
+    private static List<String> userTexts(AssistantChatRequest request, String question) {
+        List<String> texts = new ArrayList<>();
+        texts.add(question);
+        if (request.history() != null) {
+            request.history().stream()
+                    .filter(turn -> turn != null && "user".equalsIgnoreCase(turn.role()))
+                    .map(AssistantChatRequest.ChatTurn::content)
+                    .forEach(texts::add);
+        }
+        return texts;
     }
 
     private void fail(SseEmitter emitter, String message) {
