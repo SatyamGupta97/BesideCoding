@@ -44,7 +44,7 @@ public class ContestParticipantController {
         if (service.hasUserEndedContest(user, contest)) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body("User already ended this contest");
         }
-        service.markUserJoined(user, contest);
+        service.markUserJoined(user.getId(), contest.getId());
         return ResponseEntity.ok("User joined contest");
     }
 

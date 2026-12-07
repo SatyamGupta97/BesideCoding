@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -17,6 +18,20 @@ public interface ContestParticipantRepository extends JpaRepository<ContestParti
     Optional<ContestParticipant> findByUserAndContest(Users user, Contest contest);
 
     Optional<ContestParticipant> findByUser_IdAndContest_Id(int userId, int contestId);
+
+    /**
+     * Records that the user joined the contest unless they already have; one atomic statement, so
+     * simultaneous join requests can't collide on the unique (user, contest) key.
+     */
+    @Modifying
+    @Query(value = """
+            INSERT INTO contest_participant (user_id, contest_id, joined_at, ended)
+            VALUES (:userId, :contestId, :joinedAt, false)
+            ON CONFLICT (user_id, contest_id) DO NOTHING
+            """, nativeQuery = true)
+    void insertIfAbsent(@Param("userId") int userId,
+                        @Param("contestId") int contestId,
+                        @Param("joinedAt") LocalDateTime joinedAt);
 
     int countByUser(Users user);
 

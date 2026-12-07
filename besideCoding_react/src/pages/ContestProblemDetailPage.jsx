@@ -3,7 +3,7 @@ import axios from "axios";
 import { useLocation, useParams, useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
-import { API_BASE_URL, parseServerDate } from '../Constants';
+import { API_BASE_URL, parseServerDate, apiErrorMessage } from '../Constants';
 
 // --- SVG Icons ---
 const ListIcon = () => (
@@ -156,7 +156,7 @@ const ContestProblemDetailPage = () => {
       }
     } catch (error) {
       console.error("Submission failed:", error);
-      toast.error(`❌ ${error.response?.data?.message || "Submission failed. Please try again."}`);
+      toast.error(`❌ ${apiErrorMessage(error, "Submission failed. Please try again.")}`);
     }
   };
 
