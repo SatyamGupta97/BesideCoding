@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { FaPen } from 'react-icons/fa';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom'; // Make sure useNavigate is imported
-import { API_BASE_URL, parseServerDate } from '../Constants';
+import { API_BASE_URL, parseServerDate, apiErrorMessage } from '../Constants';
 
 // TIME AGO HELPER FUNCTION
 const formatTimeAgo = (dateString) => {
@@ -148,7 +148,7 @@ const ProfilePage = () => {
       })
       .catch((err) => {
         console.error("Edit profile failed:", err);
-        alert(err.response?.data || "Could not update your profile.");
+        alert(apiErrorMessage(err, "Could not update your profile."));
       });
   };
 

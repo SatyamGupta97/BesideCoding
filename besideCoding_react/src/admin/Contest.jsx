@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
-import { API_BASE_URL, localInputToUtc, parseServerDate, utcToLocalInput } from '../Constants';
+import { API_BASE_URL, localInputToUtc, parseServerDate, utcToLocalInput, apiErrorMessage } from '../Constants';
 
 function Contest() {
   const [contests, setContests] = useState([]);
@@ -45,7 +45,7 @@ function Contest() {
       setContests((prev) => prev.filter((contest) => contest.id !== id));
     } catch (err) {
       console.error('Failed to delete contest', err);
-      alert(err.response?.data?.message || 'Could not delete the contest.');
+      alert(apiErrorMessage(err, 'Could not delete the contest.'));
     }
   };
 
@@ -75,7 +75,7 @@ function Contest() {
       setContests((prev) => prev.map((c) => (c.id === editing.id ? res.data : c)));
       setEditing(null);
     } catch (err) {
-      alert(err.response?.data?.message || 'Could not save the contest.');
+      alert(apiErrorMessage(err, 'Could not save the contest.'));
     } finally {
       setSaving(false);
     }

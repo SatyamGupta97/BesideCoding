@@ -7,7 +7,7 @@ import '@lottiefiles/lottie-player';
 import successLoginAnimation from '../assets/Pin code Password Protection, Secure Login animation.json';
 import withReactContent from 'sweetalert2-react-content';
 import Lottie from 'lottie-react';
-import { API_BASE_URL } from '../Constants';
+import { API_BASE_URL, apiErrorMessage } from '../Constants';
 import fullLogo from '../assets/besideCoding-Full.png';
 
 const MySwal = withReactContent(Swal);
@@ -91,7 +91,7 @@ const SignInPage = () => {
         navigate('/profile');
       }
     } catch (error) {
-      const errorMessage = error.response?.data?.message || 'An unexpected server error occurred';
+      const errorMessage = apiErrorMessage(error, 'Sign-in failed. Please try again.');
       Swal.fire({ title: 'Login Failed', text: errorMessage, icon: 'error' });
     } finally {
       setIsLoading(false);
@@ -119,7 +119,7 @@ const SignInPage = () => {
           navigate('/profile');
         }
       } catch (err) {
-        const errorMessage = err.response?.data?.message || 'Google Sign-in failed!';
+        const errorMessage = apiErrorMessage(err, 'Google Sign-in failed!');
         Swal.fire({ title: 'Login Failed', text: errorMessage, icon: 'error' });
       } finally {
         setIsGoogleLoading(false);

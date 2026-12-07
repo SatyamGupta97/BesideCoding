@@ -3,7 +3,7 @@ import axios from "axios";
 import { useParams, useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
-import { API_BASE_URL, answersMatch } from '../Constants';
+import { API_BASE_URL, answersMatch, apiErrorMessage } from '../Constants';
 
 // --- SVG ICONS (Complete Set) ---
 const ListIcon = () => (<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-5 h-5"><path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" /></svg>);
@@ -61,7 +61,7 @@ const ContestSolutionPage = () => {
             .then((res) => setProblems(res.data))
             .catch((err) => {
                 console.error("Error fetching contest submissions:", err);
-                const message = err.response?.data?.message || "Could not load solutions.";
+                const message = apiErrorMessage(err, "Could not load solutions.");
                 setLoadError(message);
                 toast.error(message);
             });

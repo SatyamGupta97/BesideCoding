@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
-import { API_BASE_URL } from '../Constants';
+import { API_BASE_URL, apiErrorMessage } from '../Constants';
 
 const Users = () => {
   const [users, setUsers] = useState([]);
@@ -11,7 +11,7 @@ const Users = () => {
   useEffect(() => {
     axios.get(`${API_BASE_URL}api/admin/users`, { withCredentials: true })
       .then((res) => setUsers(Array.isArray(res.data) ? res.data : []))
-      .catch((err) => setError(err.response?.data?.message || err.message))
+      .catch((err) => setError(apiErrorMessage(err)))
       .finally(() => setLoading(false));
   }, []);
 
@@ -22,7 +22,7 @@ const Users = () => {
       const res = await axios.put(`${API_BASE_URL}api/admin/users/${user.id}/status`, { status }, { withCredentials: true });
       setUsers((prev) => prev.map((u) => (u.id === user.id ? res.data : u)));
     } catch (err) {
-      alert(err.response?.data?.message || 'Could not update the user.');
+      alert(apiErrorMessage(err, 'Could not update the user.'));
     } finally {
       setBusyId(null);
     }
