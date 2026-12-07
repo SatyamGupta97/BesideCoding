@@ -3,7 +3,7 @@ import { useParams } from "react-router-dom";
 import axios from "axios";
 import { toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
-import { API_BASE_URL } from '../Constants';
+import { API_BASE_URL, apiErrorMessage } from '../Constants';
 
 // --- SVG Icons ---
 const DocumentTextIcon = ({ className = "w-4 h-4" }) => (
@@ -126,7 +126,7 @@ const ProblemDetail = () => {
       .then((res) => setSolution(res.data?.solution ?? ""))
       .catch((err) => {
         setSolutionError(
-          err?.response?.data?.message || "Could not load the solution right now."
+          apiErrorMessage(err, "Could not load the solution right now.")
         );
       })
       .finally(() => setSolutionLoading(false));
@@ -215,7 +215,7 @@ const ProblemDetail = () => {
       }
     } catch (err) {
       console.error("Error updating interaction", err);
-      toast.error("Something went wrong with the interaction.", { position: "top-center"});
+      toast.error(apiErrorMessage(err, "Could not save your like or dislike."), { position: "top-center"});
       // Optionally revert UI optimistic updates if implemented
     }
   };
@@ -251,7 +251,7 @@ const ProblemDetail = () => {
       }
     } catch (err) {
       console.error("Submission failed error:", err);
-      const errorMessage = err.response?.data?.message || "Submission failed due to an error.";
+      const errorMessage = apiErrorMessage(err, "Submission failed due to an error.");
       toast.error(errorMessage, { position: "top-center" });
     }
   };

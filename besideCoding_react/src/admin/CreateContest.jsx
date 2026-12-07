@@ -3,7 +3,7 @@ import axios from 'axios';
 import AddProblemModal from './AddProblemModal';
 import NewProblemForm from './NewProblemForm';
 import { useNavigate } from 'react-router-dom';
-import { API_BASE_URL, localInputToUtc } from '../Constants';
+import { API_BASE_URL, localInputToUtc, apiErrorMessage } from '../Constants';
 
 const CreateContest = () => {
   const navigate = useNavigate();
@@ -97,7 +97,7 @@ const CreateContest = () => {
       alert('Contest created successfully!');
       navigate('/admin/contest');
     } catch (err) {
-      alert('Error creating contest: ' + (err.response?.data?.message || err.message));
+      alert('Error creating contest: ' + (apiErrorMessage(err)));
     } finally {
       setIsCreating(false);
     }

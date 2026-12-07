@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
-import { API_BASE_URL, parseServerDate } from '../Constants';
+import { API_BASE_URL, parseServerDate, apiErrorMessage } from '../Constants';
 
 const QUEUES = [
   { status: 'Need_Approval', label: 'Awaiting approval' },
@@ -31,7 +31,7 @@ function Reports() {
         : await axios.get(`${API_BASE_URL}api/admin/problems`, { params: { status: queue }, withCredentials: true });
       setProblems(Array.isArray(res.data) ? res.data : []);
     } catch (err) {
-      setError(err.response?.data?.message || 'Could not load the review queue.');
+      setError(apiErrorMessage(err, 'Could not load the review queue.'));
     } finally {
       setLoading(false);
     }
@@ -46,7 +46,7 @@ function Reports() {
       await axios.put(`${API_BASE_URL}api/admin/problems/${problem.id}/status`, { status }, { withCredentials: true });
       setProblems((prev) => prev.filter((p) => p.id !== problem.id));
     } catch (err) {
-      alert(err.response?.data?.message || 'Could not update the problem.');
+      alert(apiErrorMessage(err, 'Could not update the problem.'));
     }
   };
 
