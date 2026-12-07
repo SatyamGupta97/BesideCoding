@@ -13,7 +13,6 @@ import com.example.besideCoding.contest.repository.ContestProblemRepository;
 import com.example.besideCoding.contest.repository.ContestRepository;
 import com.example.besideCoding.contestparticipation.repository.ContestParticipantRepository;
 import com.example.besideCoding.contestsubmission.dto.ContestSubmissionRequest;
-import com.example.besideCoding.contestsubmission.model.ContestSubmission;
 import com.example.besideCoding.contestsubmission.repository.ContestSubmissionRepository;
 import com.example.besideCoding.problem.AnswerKey;
 import com.example.besideCoding.problem.model.Problems;
@@ -64,16 +63,7 @@ public class ContestSubmissionService {
                         "This problem has no answer configured."));
         boolean isCorrect = AnswerKey.matches(correctAnswer, req.getAnswer());
 
-        ContestSubmission submission = submissionRepository
-                .findFirstByUserIdAndContestIdAndProblemId(userId, contest.getId(), problem.getId())
-                .orElseGet(() -> ContestSubmission.builder()
-                        .userId(userId)
-                        .contestId(contest.getId())
-                        .problemId(problem.getId())
-                        .build());
-        submission.setAnswer(req.getAnswer().trim());
-        submission.setCorrect(isCorrect);
-        submission.setSubmittedAt(Timestamp.valueOf(now));
-        submissionRepository.save(submission);
+        submissionRepository.upsertAnswer(userId, contest.getId(), problem.getId(),
+                req.getAnswer().trim(), isCorrect, Timestamp.valueOf(now));
     }
 }

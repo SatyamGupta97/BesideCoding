@@ -4,7 +4,7 @@ import axios from 'axios';
 // 1. Import the hook instead of the component
 import { useGoogleLogin } from '@react-oauth/google'; 
 import Swal from 'sweetalert2';
-import { API_BASE_URL } from '../Constants';
+import { API_BASE_URL, apiErrorMessage } from '../Constants';
 import fullLogo from '../assets/besideCoding-Full.png';
 
 // --- Your components (AuthPageLogo, GoogleIcon, GitHubIcon) are unchanged ---
@@ -55,7 +55,7 @@ const SignUpPage = () => {
       await Swal.fire({ icon: 'success', title: 'Success!', text: 'Signup successful!' });
       navigate('/profile');
     } catch (err) {
-      const errorMessage = err.response?.data?.message || "An unexpected error occurred.";
+      const errorMessage = apiErrorMessage(err, "Sign-up failed. Please try again.");
       Swal.fire({ icon: 'error', title: 'Signup Failed', text: errorMessage });
     }
   };
@@ -77,7 +77,7 @@ const SignUpPage = () => {
         await Swal.fire({ title: 'Sign-up Successful', text: message, icon: 'success' });
         navigate('/profile');
       } catch (err) {
-        const errorMessage = err.response?.data?.message || 'Google Sign-up failed!';
+        const errorMessage = apiErrorMessage(err, 'Google Sign-up failed!');
         Swal.fire({ title: 'Sign-up Failed', text: errorMessage, icon: 'error' });
       }
     },

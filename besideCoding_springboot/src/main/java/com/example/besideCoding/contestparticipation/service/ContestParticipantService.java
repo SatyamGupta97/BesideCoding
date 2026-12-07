@@ -6,7 +6,9 @@ import com.example.besideCoding.contestparticipation.repository.ContestParticipa
 import com.example.besideCoding.signup.model.Users;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.Optional;
 
 @Service
@@ -25,15 +27,10 @@ public class ContestParticipantService {
         return repository.findByUserAndContest(user, contest).isPresent();
     }
 
-    public void markUserJoined(Users user, Contest contest) {
-        Optional<ContestParticipant> existing = repository.findByUserAndContest(user, contest);
-        if (existing.isEmpty()) {
-            repository.save(ContestParticipant.builder()
-                    .user(user)
-                    .contest(contest)
-                    .ended(false)
-                    .build());
-        }
+    /** Safe to call twice at once (e.g. a double-click): joining is a single insert-if-absent. */
+    @Transactional
+    public void markUserJoined(int userId, int contestId) {
+        repository.insertIfAbsent(userId, contestId, LocalDateTime.now());
     }
 
     public boolean markUserEnded(Users user, Contest contest) {

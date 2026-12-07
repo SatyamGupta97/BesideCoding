@@ -2,7 +2,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
-import { API_BASE_URL } from '../Constants';
+import { API_BASE_URL, apiErrorMessage } from '../Constants';
 
 const CreateDiscussion = () => {
   const navigate = useNavigate();
@@ -27,7 +27,7 @@ const CreateDiscussion = () => {
       navigate('/discuss');
     } catch (err) {
       console.error('Error creating discussion:', err);
-      alert(err.response?.data?.message || 'Failed to create discussion. Try again.');
+      alert(apiErrorMessage(err, 'Failed to create discussion. Try again.'));
     }
   };
 
