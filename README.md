@@ -65,8 +65,9 @@ flowchart LR
 
 A floating panel on every signed-in page. Each turn runs these steps:
 
-1. **Guard.** The server checks the user's session and hourly limit, then applies the contest
-   lock. Hint requests that arrive while locked are refused before any model call.
+1. **Guard.** The server checks the user's session, then the contest lock (see below):
+   contestants in a live contest get no answers, and anyone pasting a live contest question is
+   refused. Then the hourly limit. All refusals happen before any model call.
 2. **Retrieve.** The question is matched against the help pages
    (`src/main/resources/assistant/kb/*.md`, split on `##` headings) with **hybrid retrieval**:
    - **BM25** (Okapi, k1 = 1.2, b = 0.75, heading terms counted twice), and
@@ -119,17 +120,26 @@ user clicks **Approve** on a card in the chat:
 
 ### Contest lock
 
-| Situation | Site questions | Problem hints | Written solution / answer key |
+| Situation | Ask Beside | Problem hints | Written solution / answer key |
 | --- | --- | --- | --- |
 | No live contest | yes | yes | yes |
-| Problem belongs to a live contest | yes | blocked | `403` |
-| User is taking part in a live contest | yes | blocked anywhere in the app | depends on the problem |
+| User is taking part in a live contest | **paused**: every message is refused | no | depends on the problem |
+| Message closely matches a live contest problem (anyone) | refused | no | n/a |
+| Problem page of a live contest problem (non-participant) | site questions only | blocked | `403` |
 | Contest finished | yes | yes | yes |
 
-The lock is enforced on the server, in four places:
-- `ContestLockService` decides whether the user or problem is locked.
-- Hint requests are refused before any model call.
-- `get_open_problem` refuses while locked.
+The lock is enforced on the server, before any model call:
+- `ContestLockService` decides whether the user, the message or the problem is locked.
+- **Contestants:** while a user is taking part in a running contest, every message is refused
+  without calling the model, so there is nothing to talk it into.
+- **Pasted questions:** for everyone else, the message and the user's earlier messages in the chat
+  are compared with the statements of all problems in running contests (`ContestQuestionMatcher`).
+  A message is refused when it contains at least 60% of a problem's distinct words, or when at
+  least 6 shared words make up at least 80% of the message (a partial paste or a light rewording).
+  A different question on the same topic shares only a few words and is answered.
+- Hint requests on a live contest problem's page are refused before any model call.
+- `get_open_problem` refuses while locked, and the answer key never reaches the model.
+- Refusals don't count toward the hourly limit.
 - The REST endpoints return `403`:
   - `/problems/{id}/solution` while the problem is in a live contest.
   - `/contests/{id}/submissions` (solutions and correct answers) until the contest ends.
